@@ -105,7 +105,6 @@ export class ServiceOrder {
 
   changeDescription(novaDescricao: string) {
 
-    // impede alterar uma ordem de serviço encerrada
     if (this.status === "COMPLETED") {
       throw new Error("Não é possível alterar uma ordem de serviço encerrada.");
     }
@@ -119,7 +118,6 @@ export class ServiceOrder {
 
   changeMaintenanceType(novoTipo: "PREVENTIVE" | "CORRECTIVE") {
 
-    // impede alterar o tipo de manutenção depois que a OS foi encerrada
     if (this.status === "COMPLETED") {
       throw new Error("Não é possível alterar uma ordem de serviço encerrada.");
     }

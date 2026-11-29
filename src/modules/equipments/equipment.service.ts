@@ -33,7 +33,6 @@ export class EquipmentService {
         maintenance_interval: number;
         property_id: string;}){
 
-        // cria uma instância do equipamento sem id, validando os atributos antes de salvar no banco
         const equipment = new Equipment(
             null,
             dados.identification,
@@ -46,7 +45,6 @@ export class EquipmentService {
             dados.maintenance_interval,
             dados.property_id
         );
-        // verifica se a identificação já existe nessa propriedade
         const equipamentoExistente = await this.equipamentoRepository.getByIdentification(equipment.getIdentification(), equipment.getPropertyId());
 
         if (equipamentoExistente) {
@@ -65,13 +63,10 @@ export class EquipmentService {
         category?: string;
         maintenance_interval?: number;}){
         
-        // controla se algum atributo do equipamento foi realmente alterado
         let houveAlteracao = false;
        
-        // busca o equipamento no banco e recebe uma instância da classe para realizar as alterações
         const equipment = await this.getById(id)
 
-        // verifica quais atributos foram enviados e utiliza os métodos da classe para alterá-los
         if (dados.identification !== undefined && dados.identification !== equipment.getIdentification()){
 
             equipment.changeIdentification(dados.identification);
@@ -132,7 +127,6 @@ export class EquipmentService {
 
     async remove(id : string){
 
-        // verifica se o equipamento existe antes de solicitar sua exclusão no banco
         await this.getById(id);
         await this.equipamentoRepository.remove(id);
     }

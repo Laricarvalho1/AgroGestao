@@ -24,7 +24,6 @@ export class Equipment {
         maintenance_interval: number,
         property_id: string){
 
-        // verifica se os dados recebidos são válidos antes de create o equipamento
         if (!Object.values(EquipmentStatusEnum).includes(status)) {
             throw new Error("Status do equipamento inválido.");
         }
@@ -76,7 +75,6 @@ export class Equipment {
 
     getId(): string{
 
-    // impede retornar o id de um equipamento que ainda não foi salvo no banco
        if (this.id === null) {
         throw new Error("Equipment ainda não foi salvo.");
         }
@@ -121,7 +119,6 @@ export class Equipment {
     }
 
     getAllInformation() {
-        // retorna todas as informações do equipamento em um objeto para serem enviadas ao front
         return {
             id: this.id,
             identification: this.identification,
@@ -138,7 +135,6 @@ export class Equipment {
 
     updateHourMeter(newHourMeter: number): void {
 
-        // verifica se o novo horímetro é válido e impede que ele seja menor que o atual
         if (!Number.isFinite(newHourMeter) || newHourMeter < 0) {
             throw new Error("O horímetro não pode ser negativo ou inválido.");
         }
@@ -152,7 +148,6 @@ export class Equipment {
     
     changeIdentification(newIdentification: string): void {
         
-        // verifica se a nova identificação é válida e diferente da identificação atual
          if (typeof newIdentification !== "string" || newIdentification.trim().length === 0 || newIdentification.length > 100) {
             throw new Error("A identificação do equipamento é inválida.");
         }
@@ -166,7 +161,6 @@ export class Equipment {
 
     changeStatus(newStatus: EquipmentStatusEnum): void {
        
-        // verifica se o novo status é válido e diferente do status atual
         if (!Object.values(EquipmentStatusEnum).includes(newStatus)) {
             throw new Error("Status do equipamento inválido.");
         }
@@ -179,7 +173,6 @@ export class Equipment {
     }
 
     changeBrand(newBrand: string): void {
-        // os métodos abaixo validam o novo valor antes de alterar os dados do equipamento
         if (typeof newBrand !== "string" || newBrand.trim().length === 0 || newBrand.length > 100) {
             throw new Error("A marca do equipamento é inválida.");
         }

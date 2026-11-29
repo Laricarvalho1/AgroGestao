@@ -1,14 +1,13 @@
 import { SalesContract } from "./sales-contract.entity";
 import { db } from "@/db/db";
 import { salesContractsTable } from "@/db/schema";
-import { eq ,and} from "drizzle-orm";
-import { harvestsTable, propertiesTable } from "@/db/schema";
+import { eq ,and, isNull} from "drizzle-orm";
+import { harvestsTable, propertiesTable, harvestRecordsTable, financialEntriesTable } from "@/db/schema";
 
 
 
 export class SalesContractRepository{
 
-        // transforma os dados que vieram do banco em um objeto SalesContract
         private toEntity(dados: typeof salesContractsTable.$inferSelect): SalesContract {
             return new SalesContract(
                 dados.id,
@@ -44,7 +43,6 @@ export class SalesContractRepository{
         }
 
         async save(salesContract : SalesContract){
-                // converte os valores numericos para string pq o numeric do drizzle trabalha com string
                 const [dados] = await db.insert(salesContractsTable).values({
                        buyer: salesContract.getBuyer(),
                        total_amount : String(salesContract.getTotalAmount()),
@@ -74,10 +72,8 @@ export class SalesContractRepository{
 
                 const contracts = await this.getAll();
 
-                // filtra os contracts de acordo com os dados informados, se não tiver o filtro ele ignora
                 return contracts.filter(contract => {
 
-                        // compara o nome do comprador sem diferenciar maiusculas e minusculas
                         if (filtros.buyer !== undefined && !contract.getBuyer().toLowerCase().includes(filtros.buyer.toLowerCase())) {
                                 return false;
                         }
@@ -94,7 +90,6 @@ export class SalesContractRepository{
                                 return false;           
                         }
 
-                        // verifica se o contrato está dentro do periodo informado
                         if (filtros.start_date !== undefined && contract.getContractDate() < filtros.start_date) {
                                 return false;
                         }
@@ -120,7 +115,6 @@ export class SalesContractRepository{
                        payment_terms : salesContract.getPaymentTerms(),
                        tax_id : salesContract.getTaxId(),
                        contact : salesContract.getContact(),
-                // só atualiza o contrato se ele ainda estiver pendente
                 }).where(and(eq(salesContractsTable.id, salesContract.getId()), eq(salesContractsTable.status, "PENDING"))).returning();
 
                 if (!dados) {
@@ -131,7 +125,7 @@ export class SalesContractRepository{
         }
 
         async getHarvestData(harvest_id: string) {
-                // Enquanto não há plotsTable/cropsTable, só é possível confirmar que a safra existe e consultar seu status.
+
                 const [safra] = await db.select({ status: harvestsTable.status })
                         .from(harvestsTable)
                         .where(eq(harvestsTable.id, harvest_id))
@@ -147,24 +141,105 @@ export class SalesContractRepository{
                 return propriedade !== undefined;
         }
 
-        async cancelContract(salesContract: SalesContract) {
+        async cancelContract(id: string, reason: string) {
 
-                // só permite cancel no banco se o contrato estiver pendente
-                const [dados] = await db.update(salesContractsTable).set({
-                        status: salesContract.getStatus(),
-                        cancellation_reason: salesContract.getCancellationReason()})
-                        .where(and(eq(salesContractsTable.id, salesContract.getId()),eq(salesContractsTable.status, "PENDING"))).returning();
-
-                if (!dados) {
-                        throw new Error("Contrato não encontrado ou não está pendente.");
+                if (typeof reason !== "string" || !reason.trim()) {
+                        throw new Error("A justificativa do cancelamento é obrigatória.");
                 }
 
-                return this.toEntity(dados);
+                return await db.transaction(async (tx) => {
+
+                        const [dados] = await tx.select().from(salesContractsTable).where(eq(salesContractsTable.id, id)).for("update");
+
+                        if (!dados) {
+                                throw new Error("Contrato de Venda não encontrado.");
+                        }
+
+                        const contrato = this.toEntity(dados);
+
+                        if (contrato.getStatus() === "CANCELLED") {
+                                return contrato;
+                        }
+
+                        const [receita] = await tx.select({id: financialEntriesTable.id}).from(financialEntriesTable)
+                        .where(eq(financialEntriesTable.contract_id, id)).limit(1);
+
+                        if (receita) {
+                                throw new Error("Contrato possui lançamento financeiro vinculado e não pode ser cancelado.");
+                        }
+
+                        if (contrato.getStatus() === "CONFIRMED") {
+
+                                const [receitaAntiga] = await tx.select({id: financialEntriesTable.id}).from(financialEntriesTable)
+                                .where(and(
+                                        eq(
+                                        financialEntriesTable.property_id,
+                                        contrato.getPropertyId()
+                                        ),
+                                        eq(
+                                        financialEntriesTable.harvest_id,
+                                        contrato.getHarvestId()
+                                        ),
+                                        eq(financialEntriesTable.type, "INCOME"),
+                                        eq(financialEntriesTable.category, "Venda de produção"),
+                                        isNull(financialEntriesTable.contract_id))).limit(1);
+
+                                if (receitaAntiga) {
+                                        throw new Error("Existem receitas antigas sem vínculo nesta safra; concilie o financeiro antes de cancelar.");
+                                }
+                        }
+
+                        contrato.cancelContract(reason);
+
+                        const [cancelado] = await tx.update(salesContractsTable)
+                        .set({
+                                status: contrato.getStatus(),
+                                cancellation_reason: contrato.getCancellationReason()
+                        })
+                        .where(eq(salesContractsTable.id, id)).returning();
+
+                        return this.toEntity(cancelado);
+                });
+        }
+
+        async registerIncomeForContract(id: string) {
+
+                return await db.transaction(async (tx) => {
+
+                        const [contrato] = await tx.select().from(salesContractsTable)
+                        .where(eq(salesContractsTable.id, id)).for("update");
+
+                        if (!contrato) {
+                                throw new Error("Contrato de Venda não encontrado.");
+                        }
+
+                        if (contrato.status !== "CONFIRMED") {
+                                throw new Error("Somente contratos confirmados podem gerar receita.");
+                        }
+
+                        const [existente] = await tx.select({id: financialEntriesTable.id}).from(financialEntriesTable)
+                        .where(eq(financialEntriesTable.contract_id, id)).limit(1);
+
+                        if (existente) {
+                                throw new Error("Este contrato já possui lançamento financeiro.");
+                        }
+
+                        const [receita] = await tx.insert(financialEntriesTable)
+                        .values({
+                                contract_id: contrato.id,
+                                property_id: contrato.property_id,
+                                harvest_id: contrato.harvest_id,
+                                type: "INCOME",
+                                category: "Venda de produção",
+                                amount: contrato.total_amount
+                        }).returning();
+
+                        return receita;
+                });
         }
 
         async remove(id: string) {
 
-                // só exclui o contrato caso ainda esteja pendente
                 const [excluido] = await db.delete(salesContractsTable)
                         .where(and(
                         eq(salesContractsTable.id, id),
@@ -172,6 +247,91 @@ export class SalesContractRepository{
                         )).returning({ id: salesContractsTable.id });
 
                 return excluido !== undefined;
+        }
+
+        async confirmContract(id: string) {
+
+                return await db.transaction(async (tx) => {
+                        const [dados] = await tx.select().from(salesContractsTable)
+                        .where(eq(salesContractsTable.id, id)).for("update");
+
+                        if (!dados) {
+                                throw new Error("Contrato de Venda não encontrado.");
+                        }
+
+                        const contrato = this.toEntity(dados);
+
+                        if (contrato.getStatus() !== "PENDING") {
+                                throw new Error("Contrato não pode ser confirmado.");
+                        }
+
+                        const [safra] = await tx.select().from(harvestsTable)
+                        .where(eq(harvestsTable.id, contrato.getHarvestId())).for("update");
+
+                        if (!safra) {
+                                throw new Error("Safra não encontrada.");
+                        }
+
+                        const statusSafra = safra.status.trim().toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+                        if (["CANCELADA", "CANCELLED", "CANCELED"].includes(statusSafra)) {
+                                throw new Error("Não é possível vender produção de uma safra cancelada.");
+                        }
+
+                        if (["CONCLUIDA", "ARQUIVADA", "COMPLETED", "ARCHIVED"].includes(statusSafra)) {
+                                throw new Error("A safra está bloqueada para operações financeiras.");
+                        }
+
+                        const colheitas = await tx.select().from(harvestRecordsTable)
+                        .where(eq(harvestRecordsTable.harvest_id, contrato.getHarvestId()));
+
+                        const vendas = await tx.select().from(salesContractsTable)
+                        .where(and(
+                                eq(salesContractsTable.harvest_id, contrato.getHarvestId()),
+                                eq(salesContractsTable.status, "CONFIRMED")
+                        ));
+
+                        const unidade = contrato.getUnit().trim().toLowerCase();
+
+                        if (
+                                colheitas.some(c => c.unit.trim().toLowerCase() !== unidade) ||
+                                vendas.some(v => v.unit.trim().toLowerCase() !== unidade)
+                        ) {
+                                throw new Error("Unidades de medida incompatíveis.");
+                        }
+
+                        const totalColhido = colheitas.reduce((total, c) => total + Math.round(Number(c.volume_harvested) * 1000), 0);
+                        const totalVendido = vendas.reduce((total, v) => total + Math.round(Number(v.quantity) * 1000), 0);
+
+                        const saldoDisponivel = totalColhido - totalVendido;
+                        const quantidade = Math.round(contrato.getQuantity() * 1000);
+
+                        if (quantidade > saldoDisponivel) {
+                                throw new Error( `Saldo disponível: ${(saldoDisponivel / 1000).toFixed(3)} ${contrato.getUnit()}.`);
+                        }
+
+
+                        contrato.confirmContract();
+
+                        const [confirmado] = await tx.update(salesContractsTable).set({status: contrato.getStatus()
+                        }).where(and(
+                                eq(salesContractsTable.id, contrato.getId()),
+                                eq(salesContractsTable.status, "PENDING"))).returning();
+
+                        if (!confirmado) {
+                                throw new Error("Contrato não pode ser confirmado.");
+                        }
+
+                        return this.toEntity(confirmado);
+                });
+        }
+
+        async getHarvestUnits(harvest_id: string): Promise<string[]> {
+
+                const registros = await db.select({ unit: harvestRecordsTable.unit }).from(harvestRecordsTable).where(eq(harvestRecordsTable.harvest_id, harvest_id));
+
+                return [...new Set(registros.map(registro =>registro.unit.trim().toLowerCase()))];
+
         }
 
 

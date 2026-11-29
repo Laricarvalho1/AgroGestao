@@ -6,7 +6,6 @@ import { eq, and, lte} from "drizzle-orm";
 
 export class EquipmentRepository {
 
-    // transforma as informacoes do Drizzle em uma instancia da classe equipment, afim de permitir a alteração de informações dele
     private toEntity(dados: typeof equipmentsTable.$inferSelect): Equipment { 
         return new Equipment(
             dados.id,
@@ -22,7 +21,7 @@ export class EquipmentRepository {
         );
     }
     
-    async getById(id : string){ // busca no banco o equipamento utilizando o id
+    async getById(id : string){
        const [dados] = await db.select().from(equipmentsTable).where(eq(equipmentsTable.id, id)).limit(1);
 
         if (!dados) {
@@ -32,10 +31,9 @@ export class EquipmentRepository {
          return this.toEntity(dados);
     }
     
-    async getAll() { //envia todos os equipments registrados em forma de objeto para o service 
+    async getAll() {
         const equipments =  await db.select().from(equipmentsTable)
 
-        // transforma cada registro encontrado no banco em uma instância da classe equipment
         return equipments.map(equipment => this.toEntity(equipment));
     }
 
@@ -53,7 +51,7 @@ export class EquipmentRepository {
         return this.toEntity(dados);
     }
 
-    async save(equipment : Equipment){ //cria o equipamento com seus atributos
+    async save(equipment : Equipment){
         
         const [dados] = await db.insert(equipmentsTable).values({
             identification: equipment.getIdentification(),
@@ -67,16 +65,13 @@ export class EquipmentRepository {
             property_id: equipment.getPropertyId()
         })
 
-        // retorna os dados do equipamento cadastrado, incluindo o id gerado pelo banco
         .returning();
 
          return this.toEntity(dados);
     }
 
-    //recebe um objeto equipamento, copia ele para o const dados enviar pro banco de dados e retorna o objeto dados atualizado de volta
     async update(equipment : Equipment){
        
-        // identifica qual equipment será atualizado utilizando o seu id e define o que será atualizado
         const [dados] = await db.update(equipmentsTable).set({
             identification: equipment.getIdentification(),
             current_hour_meter: String(equipment.getCurrentHourMeter()),
@@ -87,12 +82,10 @@ export class EquipmentRepository {
             maintenance_interval: String(equipment.getMaintenanceInterval()),
             updated_at: new Date()
         })  
-        // impede sobrescrever um horímetro que já aumentou em outra operação
         .where(and(
             eq(equipmentsTable.id, equipment.getId()),
             lte(equipmentsTable.current_hour_meter, String(equipment.getCurrentHourMeter()))
-        ))
-        .returning();
+        )).returning();
 
         if (!dados) {
              const [atual] = await db.select().from(equipmentsTable)

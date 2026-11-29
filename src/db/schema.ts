@@ -147,7 +147,6 @@ export const serviceOrdersTable = pgTable("service_orders", {
   equipment_id: uuid()
     .notNull()
     .references(() => equipmentsTable.id, { onDelete: "restrict" }),
-  // Campos de abertura e gerenciamento da OS da Dupla 3
   maintenance_type: varchar({ length: 20, enum: ["PREVENTIVE", "CORRECTIVE"] }).notNull(),
   hour_meter: numeric({ precision: 10, scale: 2 }).notNull(),
   description: text().notNull(),
@@ -166,6 +165,7 @@ export const financialEntriesTable = pgTable("financial_entries", {
   harvest_id: uuid().references(() => harvestsTable.id, {
     onDelete: "set null",
   }),
+  contract_id: uuid().unique().references(() => salesContractsTable.id, {onDelete: "restrict"}),
   type: financialEntryTypeEnum().notNull(),
   category: varchar({ length: 100 }).notNull(),
   amount: numeric({ precision: 10, scale: 2 }).notNull(),
