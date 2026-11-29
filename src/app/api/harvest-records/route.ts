@@ -5,7 +5,7 @@ import { db } from "@/db/db";
 import * as schema from "@/db/schema";
 import { desc, eq } from "drizzle-orm";
 
-// POST /api/harvest-records -> Registra novo apontamento de colheita (UC07)
+// POST /api/harvest-records -> Registra novo apontamento de colheita
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
@@ -25,7 +25,7 @@ export async function POST(request: NextRequest) {
     // 2. Executa a regra de negócio e grava no banco
     const result = await createHarvestRecord(parsed.data);
 
-    // 3. Retorna o Recibo Eletrônico de Lançamento (RF-027 / RN02)
+    // 3. Retorna o Recibo Eletrônico de Lançamento
     return NextResponse.json(
       {
         message: "Apontamento de colheita registrado com sucesso!",
@@ -38,14 +38,16 @@ export async function POST(request: NextRequest) {
           storage_destination: result.record.storage_destination,
           harvest_date: result.record.harvest_date,
           accumulated_volume: result.accumulated_volume,
+          area_hectares: result.area_hectares,
+          yield_per_hectare: result.yield_per_hectare,
         },
       },
       { status: 201 }
     );
   } catch (error: unknown) {
-    const err = error as Error & { code?: string };
+    const err = error as Error & { code?: string; cause?: { code?: string } };
 
-    // Tratamento dos Fluxos de Exceção e Regras de Negócio do UC07
+    // Tratamento dos fluxos de exceção e regras de negócio
     if (err.message === "HARVEST_NOT_FOUND") {
       return NextResponse.json(
         { error: "Safra não encontrada no sistema." },
@@ -64,7 +66,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Erro de chave única do PostgreSQL (Ticket de pesagem duplicado)
-    if (err.code === "23505") {
+    if (err.code === "23505" || err.cause?.code === "23505") {
       return NextResponse.json(
         {
           error:
