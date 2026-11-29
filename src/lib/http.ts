@@ -1,6 +1,6 @@
-// Função única para falar com a API (GET, POST, PATCH, DELETE).
-// Ela devolve os dados já em JSON e, se algo der errado, lança um erro
-//  Trata os dois: { erro: "..." } e { error: "..." } 
+// Chamadas à API: devolve JSON ou lança erro com mensagem em português.
+// As rotas respondem erro como { erro } ou { error }; os dois formatos são tratados.
+
 export class ErroApi extends Error {
   status: number;
 
@@ -26,7 +26,7 @@ function mensagemDaResposta(status: number, dados: unknown): string {
   if (status === 403) return "Seu perfil não tem permissão para realizar esta ação.";
 
   const corpo = (dados ?? {}) as CorpoDeErro;
-  
+
   const detalhe = Object.values(corpo.details?.fieldErrors ?? {})
     .flat()
     .find((mensagem) => typeof mensagem === "string" && mensagem.length > 0);
@@ -35,7 +35,7 @@ function mensagemDaResposta(status: number, dados: unknown): string {
   if (typeof corpo.erro === "string" && corpo.erro) return corpo.erro;
   if (typeof corpo.error === "string" && corpo.error) return corpo.error;
 
-  // Indicar que falta rota
+  // 404 sem mensagem: rota ainda não criada no servidor
   if (status === 404) return "Esta função ainda não está disponível no servidor.";
   if (status >= 500) return "Erro interno no servidor. Tente novamente em instantes.";
   return "Não foi possível concluir a operação.";
@@ -59,14 +59,13 @@ export async function requisitar<T = unknown>(url: string, opcoes: Opcoes = {}):
     );
   }
 
-  // 204 = deu certo e não tem corpo
   if (resposta.status === 204) return undefined as T;
 
   let dados: unknown = null;
   try {
     dados = await resposta.json();
   } catch {
-    // corpo vazio ou que não é JSON 
+    // corpo vazio ou não JSON
   }
 
   if (!resposta.ok) throw new ErroApi(mensagemDaResposta(resposta.status, dados), resposta.status);
@@ -74,7 +73,6 @@ export async function requisitar<T = unknown>(url: string, opcoes: Opcoes = {}):
   return dados as T;
 }
 
-// Pega o texto de qualquer erro capturado em um try/catch
 export function mensagemDoErro(erro: unknown): string {
   return erro instanceof Error && erro.message ? erro.message : "Ocorreu um erro inesperado.";
 }

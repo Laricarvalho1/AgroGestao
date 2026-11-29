@@ -1,10 +1,6 @@
 "use client";
 
-// Hook para buscar uma lista na API (GET) e guardar o resultado.
-//
-//   const { dados, carregando, erro, recarregar } = useLista<Equipamento>("/api/equipments");
-//
-// Depois de criar/editar/excluir algo, chame recarregar() para atualizar a lista.
+// Busca uma lista na API. Use recarregar() depois de criar, editar ou excluir.
 
 import { useCallback, useEffect, useState } from "react";
 import { mensagemDoErro, requisitar } from "./http";
@@ -13,10 +9,10 @@ export function useLista<T>(url: string) {
   const [dados, setDados] = useState<T[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
-  const [versao, setVersao] = useState(0); // muda a cada recarregar()
+  const [versao, setVersao] = useState(0);
 
   useEffect(() => {
-    let cancelado = false; // evita atualizar a tela se ela já foi fechada
+    let cancelado = false;
 
     requisitar<T[]>(url)
       .then((lista) => {
