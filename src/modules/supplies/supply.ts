@@ -66,6 +66,32 @@ export const updateSupplySchema = z.object({
 
 
 
+export type CreateSupplyEntryInput = {
+  quantity: number;
+  unit_cost: number;
+  lot_number?: string;
+  expiry_date?: string;
+  movement_date?: string;
+};
+
+export const createSupplyEntrySchema = z.object({
+  quantity: z.number({ error: "Informe a quantidade" }).positive("Quantidade deve ser maior que zero"),
+  unit_cost: z.number({ error: "Informe o custo unitário" }).min(0, "Custo unitário não pode ser negativo"),
+  lot_number: z.string().trim().max(50).optional().transform((lot) => lot || undefined),
+  expiry_date: z.iso.date({ error: "Validade deve estar no formato AAAA-MM-DD" }).optional(),
+  movement_date: z.iso.date({ error: "Data deve estar no formato AAAA-MM-DD" }).optional(),
+}) satisfies z.ZodType<CreateSupplyEntryInput>;
+
+export function newAverageCost(balance: number, averageCost: number, quantity: number, unitCost: number): number {
+  return (balance * averageCost + quantity * unitCost) / (balance + quantity);
+}
+
+export function localDate(date: Date = new Date()): string {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
 export function stockStatus(balance: number, minStock: number): SupplyStockStatus {
   return balance <= minStock ? "REPLENISH" : "NORMAL";
 }

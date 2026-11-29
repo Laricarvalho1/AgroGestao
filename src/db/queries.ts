@@ -1,5 +1,5 @@
 import { db, Executor } from "./db";
-import { desc, eq, ilike, and, sql, DrizzleQueryError } from "drizzle-orm";
+import { desc, eq, ilike, and, isNull, sql, DrizzleQueryError } from "drizzle-orm";
 
 import * as schema from "./schema";
 import { UserDatabaseRow } from "@/modules/users/user.entity";
@@ -10,7 +10,14 @@ import { FinancialEntryDatabaseRow } from "@/modules/financial/financial-entry.e
 import { CreateFinancialEntryDTO } from "@/modules/financial/financial-entry.dto";
 import { CreateHarvestRecordDTO } from "@/modules/harvest-records/create-harvest-record.dto";
 import { SupplyCategory } from "./schema";
-import { CreateSupplyInput, SupplyItem, toSupplyItem, UpdateSupplyInput } from "@/modules/supplies/supply";
+import {
+  CreateSupplyEntryInput,
+  CreateSupplyInput,
+  newAverageCost,
+  SupplyItem,
+  toSupplyItem,
+  UpdateSupplyInput,
+} from "@/modules/supplies/supply";
 
 export async function createUser(
   user: RegisterUserDTO,
@@ -342,6 +349,108 @@ export async function createSupply(
     return { ok: true, value: toSupplyItem(created, 0) };
   } catch (err) {
     if (isUniqueViolation(err)) return { ok: false, code: "DUPLICATE" };
+    throw err;
+  }
+}
+
+export type CreateSupplyEntryErrorCode =
+  | "NOT_FOUND"
+  | "SUPPLY_INACTIVE"
+  | "LOT_REQUIRED"
+  | "EXPIRY_REQUIRES_LOT"
+  | "EXPIRED_LOT"
+  | "LOT_EXPIRY_MISMATCH";
+
+export class CreateSupplyEntryError extends Error {
+  constructor(readonly code: CreateSupplyEntryErrorCode) {
+    super(code);
+  }
+}
+
+export async function createSupplyEntry(
+  supplyId: string,
+  userId: string,
+  input: CreateSupplyEntryInput,
+  today: string,
+): Promise<{ ok: true; value: SupplyItem } | { ok: false; code: CreateSupplyEntryErrorCode }> {
+  try {
+    const value = await db.transaction(async (tx) => {
+      const [supply] = await tx
+        .select()
+        .from(schema.suppliesTable)
+        .where(eq(schema.suppliesTable.id, supplyId))
+        .for("update");
+      if (!supply) throw new CreateSupplyEntryError("NOT_FOUND");
+      if (!supply.active) throw new CreateSupplyEntryError("SUPPLY_INACTIVE");
+      if (supply.category === "CROP_PROTECTION" && (!input.lot_number || !input.expiry_date))
+        throw new CreateSupplyEntryError("LOT_REQUIRED");
+      if (input.expiry_date && !input.lot_number) throw new CreateSupplyEntryError("EXPIRY_REQUIRES_LOT");
+
+      const [existingLot] = await tx
+        .select()
+        .from(schema.supplyLotsTable)
+        .where(
+          and(
+            eq(schema.supplyLotsTable.supply_id, supplyId),
+            input.lot_number
+              ? eq(schema.supplyLotsTable.lot_number, input.lot_number)
+              : isNull(schema.supplyLotsTable.lot_number),
+          ),
+        );
+      if (existingLot?.expiry_date && input.expiry_date && existingLot.expiry_date !== input.expiry_date)
+        throw new CreateSupplyEntryError("LOT_EXPIRY_MISMATCH");
+
+      const expiryDate = input.expiry_date ?? existingLot?.expiry_date ?? null;
+      if (expiryDate && expiryDate < today) throw new CreateSupplyEntryError("EXPIRED_LOT");
+
+      const balanceBefore = await getSupplyBalance(tx, supplyId);
+
+      const [lot] = existingLot
+        ? await tx
+            .update(schema.supplyLotsTable)
+            .set({
+              balance: sql`${schema.supplyLotsTable.balance} + ${input.quantity}`,
+              expiry_date: expiryDate,
+              updated_at: new Date(),
+            })
+            .where(eq(schema.supplyLotsTable.id, existingLot.id))
+            .returning()
+        : await tx
+            .insert(schema.supplyLotsTable)
+            .values({
+              supply_id: supplyId,
+              lot_number: input.lot_number ?? null,
+              expiry_date: expiryDate,
+              balance: input.quantity,
+            })
+            .returning();
+
+      const [updatedSupply] = await tx
+        .update(schema.suppliesTable)
+        .set({
+          average_cost: newAverageCost(balanceBefore, supply.average_cost, input.quantity, input.unit_cost),
+          updated_at: new Date(),
+        })
+        .where(eq(schema.suppliesTable.id, supplyId))
+        .returning();
+
+      const balanceAfter = await getSupplyBalance(tx, supplyId);
+
+      await tx.insert(schema.stockMovementsTable).values({
+        lot_id: lot.id,
+        user_id: userId,
+        type: "PURCHASE_IN",
+        quantity: input.quantity,
+        resulting_balance: balanceAfter,
+        unit_cost: input.unit_cost,
+        movement_date: input.movement_date,
+      });
+
+      return toSupplyItem(updatedSupply, balanceAfter);
+    });
+    return { ok: true, value };
+  } catch (err) {
+    if (err instanceof CreateSupplyEntryError) return { ok: false, code: err.code };
     throw err;
   }
 }
