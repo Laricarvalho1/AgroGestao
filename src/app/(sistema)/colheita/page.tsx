@@ -35,6 +35,8 @@ interface ReceiptData {
   weighing_ticket: string;
   storage_destination: string;
   harvest_date: string;
+  accumulated_volume?: number;
+  yield_per_hectare?: number;
 }
 
 type StatusValidacao = "pendente" | "valido" | "invalido";
@@ -203,6 +205,8 @@ export default function ColheitaPage() {
         weighing_ticket: r.weighing_ticket,
         storage_destination: r.storage_destination,
         harvest_date: r.harvest_date,
+        accumulated_volume: r.accumulated_volume,
+        yield_per_hectare: r.yield_per_hectare,
       });
       // vai até aq o ajuste
       //setReceipt(data);
@@ -638,6 +642,22 @@ export default function ColheitaPage() {
                   {receipt.volume_harvested} {receipt.unit}
                 </span>
               </div>
+              {receipt.accumulated_volume !== undefined && (
+             <div className="flex justify-between">
+               <span className="text-[#667362]">Acumulado na Safra:</span>
+               <span className="font-semibold">
+                 {receipt.accumulated_volume} {receipt.unit}
+               </span>
+             </div>
+           )} {/*add aqui pra mostrar o volume acumulado e a produtividade */}
+              {receipt.yield_per_hectare !== undefined && (
+                <div className="flex justify-between">
+                  <span className="text-[#667362]">Produtividade Atual:</span>
+                  <span className="font-bold text-primary">
+                    {receipt.yield_per_hectare} {receipt.unit}/ha
+                  </span>
+                </div>
+              )} {/*vai ate aqui */}
               <div className="flex justify-between">
                 <span className="text-[#667362]">Destino:</span>
                 <span className="font-semibold">

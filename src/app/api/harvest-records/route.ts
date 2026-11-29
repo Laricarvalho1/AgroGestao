@@ -38,6 +38,8 @@ export async function POST(request: NextRequest) {
           storage_destination: result.record.storage_destination,
           harvest_date: result.record.harvest_date,
           accumulated_volume: result.accumulated_volume,
+          area_hectares: result.area_hectares,
+          yield_per_hectare: result.yield_per_hectare,
         },
       },
       { status: 201 }

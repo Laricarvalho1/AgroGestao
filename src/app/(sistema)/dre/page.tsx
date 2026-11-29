@@ -51,6 +51,11 @@ interface DREReport {
     total_records: number;
   };
   expenses_by_category: DRECategory[];
+  plots_distribution?: {
+    id: string;
+    name: string;
+    area_hectares: numbers;
+  }[];
   income_entries: {
     id: string;
     property_id: string;
@@ -328,7 +333,61 @@ export default function DREPage() {
         </div>
       </section>
 
-      {/* tabela demonstrativa estruturada com drill-down por categoria (RN02) */}
+    {/* gráfico de hectares por talhão */}
+      <section className="rounded-2xl border border-[#bdc7b9] bg-white p-6 shadow-sm">
+        <div className="mb-4 flex items-center justify-between">
+          <div>
+            <h2 className="flex items-center gap-2 text-lg font-semibold text-gray-900">
+              <FiBarChart2 className="text-primary" />
+              Distribuição de Hectares por Talhão
+            </h2>
+            <p className="text-xs text-gray-500">
+              Proporção de área cultivável (ha) utilizada como base para o
+              rateio de custos e margem operacional.
+            </p>
+          </div>
+          <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-primary">
+            Total: {report?.summary.total_hectares ?? 0} ha
+          </span>
+        </div>
+
+        {!report?.plots_distribution || report.plots_distribution.length === 0 ? (
+          <p className="text-sm text-gray-500">
+            Nenhum talhão ou área cadastrada para os filtros selecionados.
+          </p>
+        ) : (
+          <div className="space-y-3">
+            {(() => {
+              const maxArea = Math.max(
+                ...report.plots_distribution.map((p) => p.area_hectares),
+                1
+              );
+              return report.plots_distribution.map((plot) => {
+                const widthPct = Math.max(
+                  Math.round((plot.area_hectares / maxArea) * 100),
+                  4
+                );
+                return (
+                  <div key={plot.id} className="space-y-1">
+                    <div className="flex justify-between text-xs font-semibold text-gray-700">
+                      <span>{plot.name}</span>
+                      <span>{plot.area_hectares.toFixed(2)} ha</span>
+                    </div>
+                    <div className="h-3 w-full overflow-hidden rounded-full bg-[#efeeeb]">
+                      <div
+                        className="h-full rounded-full bg-primary transition-all duration-500"
+                        style={{ width: `${widthPct}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              });
+            })()}
+          </div>
+        )}
+      </section>
+
+      {/* tabela demonstrativa estruturada com drill-down por categoria */}
       <section className="overflow-hidden rounded-2xl border border-[#bdc7b9] bg-white shadow-sm">
         <div className="border-b border-gray-100 px-6 py-4">
           <h2 className="text-lg font-semibold text-gray-900">
