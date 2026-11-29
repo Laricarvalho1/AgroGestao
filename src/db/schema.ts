@@ -48,12 +48,16 @@ export type SupplyCategory = (typeof supplyCategoryEnum.enumValues)[number];
 
 export type SupplySelect = typeof suppliesTable.$inferSelect;
 
+export type SupplyLotSelect = typeof supplyLotsTable.$inferSelect;
+
 export const stockMovementTypeEnum = pgEnum("stock_movement_type_enum", [
   "PURCHASE_IN", // entrada compra
   "FIELD_APPLICATION_OUT", // saída manejo
   "INVENTORY_ADJUSTMENT", // ajuste inventário
   "LOSS_DISPOSAL" // perda descarte
 ])
+
+export type StockMovementType = (typeof stockMovementTypeEnum.enumValues)[number];
 
 export const supplyUnitEnum = pgEnum("supply_unit_enum", [
   "kg",
@@ -217,6 +221,24 @@ export const supplyLotsTable = pgTable("supply_lots", {
   check("balance_non_negative", sql`${t.balance} >= 0`)
 ])
 
+export const fieldActivitiesTable = pgTable("field_activities", {
+  id: uuid().$defaultFn(v7).primaryKey(),
+  harvest_id: uuid()
+    .notNull()
+    .references(() => harvestsTable.id, { onDelete: "restrict" }),
+  equipment_id: uuid()
+    .notNull()
+    .references(() => equipmentsTable.id, { onDelete: "restrict" }),
+  user_id: uuid()
+    .notNull()
+    .references(() => userTable.id, { onDelete: "restrict" }),
+  activity_type: varchar({ length: 50 }).notNull(),
+  activity_date: date().notNull(),
+  hour_meter: numeric({ precision: 10, scale: 2, mode: "number" }).notNull(),
+  notes: varchar({ length: 500 }),
+  created_at: timestamp().notNull().defaultNow(),
+});
+
 export const stockMovementsTable = pgTable("stock_movements", {
   id: uuid().$defaultFn(v7).primaryKey(),
   lot_id: uuid()
@@ -233,7 +255,7 @@ export const stockMovementsTable = pgTable("stock_movements", {
   created_at: timestamp().notNull().defaultNow(),
   reason: varchar({ length: 255 }),
   harvest_id: uuid().references(() => harvestsTable.id, { onDelete: "restrict" }),
-  //field_activity_id: 
+  field_activity_id: uuid().references(() => fieldActivitiesTable.id, { onDelete: "restrict" }),
 })
 
 export const salesContractsTable = pgTable("sales_contracts", {
