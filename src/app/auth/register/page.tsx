@@ -6,7 +6,6 @@ import * as api from "@/lib/api";
 
 import AgButton from "@/components/AgButton";
 import { redirect } from "next/navigation";
-import { UserRole } from "@/modules/users/user.entity";
 
 export default function Register() {
   const [farmName, setFarmName] = useState<string>("");
@@ -14,20 +13,18 @@ export default function Register() {
   const [email, setEmail] = useState<string>("");
   const [password, setPassword] = useState<string>("");
   const [passwordConfirmation, setPasswordConfirmation] = useState<string>("");
-  const [role, setRole] = useState<UserRole | undefined>("OPERATOR");
   const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   async function handleSubmit(event: React.SubmitEvent) {
     event.preventDefault();
 
     if (password !== passwordConfirmation) return;
-    if (role == undefined) return;
 
     const payload = await api.createUser({
       name: responsibleName,
       email,
       password,
-      role,
+      role: "OPERATOR",
     });
 
     if (!payload.ok) return;
@@ -109,26 +106,6 @@ export default function Register() {
                 onChange={(e) => setFarmName(e.target.value)}
                 required
               />
-            </div>
-
-            <div>
-              <label className={labelClass} htmlFor="role">
-                Perfil de Acesso *
-              </label>
-              <select
-                id="role"
-                className={inputClass}
-                value={role}
-                onChange={(e) => setRole(e.target.value as UserRole)}
-                required
-              >
-                <option value="" disabled>
-                  Selecione seu cargo
-                </option>
-                <option value="ADMIN">Gerente agrícola</option>
-                <option value="OPERATOR">Operador</option>
-                <option value="FIELD_MANAGER">Técnico agrícola</option>
-              </select>
             </div>
 
             <div>

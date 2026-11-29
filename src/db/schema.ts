@@ -80,12 +80,38 @@ export const propertiesTable = pgTable("properties", {
   total_area_hectares: numeric({ precision: 10, scale: 2 }).notNull(),
   created_at: timestamp().notNull().defaultNow(),
   updated_at: timestamp().notNull().defaultNow(),
+}, (table) => [
+  check("properties_total_area_positive", sql`${table.total_area_hectares} > 0`)
+]);
+
+export const plotsTable = pgTable("plots", {
+  id: uuid().$defaultFn(v7).primaryKey(),
+  property_id: uuid()
+    .notNull()
+    .references(() => propertiesTable.id, { onDelete: "restrict" }),
+  name: varchar({ length: 150 }).notNull(),
+  area_hectares: numeric({ precision: 10, scale: 2 }).notNull(),
+  created_at: timestamp().notNull().defaultNow(),
+  updated_at: timestamp().notNull().defaultNow(),
+}, (table) => [
+  check("plots_area_positive", sql`${table.area_hectares} > 0`)
+]);
+
+export const cropsTable = pgTable("crops", {
+  id: uuid().$defaultFn(v7).primaryKey(),
+  name: varchar({ length: 150 }).notNull(),
+  created_at: timestamp().notNull().defaultNow(),
+  updated_at: timestamp().notNull().defaultNow(),
 });
 
 export const harvestsTable = pgTable("harvests", {
   id: uuid().$defaultFn(v7).primaryKey(),
-  plot_id: uuid().notNull(),
-  crop_id: uuid().notNull(),
+  plot_id: uuid()
+    .notNull()
+    .references(() => plotsTable.id, { onDelete: "restrict" }),
+  crop_id: uuid()
+    .notNull()
+    .references(() => cropsTable.id, { onDelete: "restrict" }),
   start_date: timestamp().notNull(),
   end_date: timestamp(),
   expected_yield: numeric({ precision: 10, scale: 2 }),

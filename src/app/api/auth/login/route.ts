@@ -3,26 +3,64 @@ import { User } from "@/modules/users/user.entity";
 import { NextRequest, NextResponse } from "next/server";
 import jwt from "jsonwebtoken";
 import { cookies } from "next/headers";
-import { LoginUserDTO } from "@/modules/users/login-user.dto";
 import { ResponseUserDTO } from "@/modules/users/response-user.dto";
+import { getJwtSecret } from "@/lib/auth";
+import { z } from "zod";
 
-const secret = process.env.JWT_SECRET!;
+const loginSchema = z.object({
+  user: z.object({
+    email: z.string().trim().email().max(255),
+    password: z.string().min(1),
+  }),
+});
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
-  const params: { user: LoginUserDTO } = await req.json();
-  const loginInput = params.user;
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    return NextResponse.json({ error: "JSON malformado" }, { status: 400 });
+  }
 
-  const user = User.fromDB(await getUserByEmail(loginInput.email));
-  if (!user) return new NextResponse(null, { status: 400 });
+  const parsed = loginSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Credenciais inválidas" },
+      { status: 400 },
+    );
+  }
+
+  const loginInput = parsed.data.user;
+  const user = User.fromDB(await getUserByEmail(loginInput.email.toLowerCase()));
+  if (!user) {
+    return NextResponse.json({ error: "E-mail ou senha inválidos" }, { status: 401 });
+  }
 
   const passwordMatches = await user.comparePassword(loginInput.password);
-  if (!passwordMatches) return new NextResponse(null, { status: 400 });
+  if (!passwordMatches) {
+    return NextResponse.json({ error: "E-mail ou senha inválidos" }, { status: 401 });
+  }
 
   const responseUser = ResponseUserDTO.fromUser(user);
-  // Token no momento sem tempo de expiração
-  const token = jwt.sign(JSON.stringify(responseUser), secret);
+  const token = jwt.sign(
+    {
+      id: responseUser.id,
+      name: responseUser.name,
+      email: responseUser.email,
+      role: responseUser.role,
+    },
+    getJwtSecret(),
+    { expiresIn: "7d" },
+  );
   const cookieStore = await cookies();
-  cookieStore.set("auth-token", token);
+  cookieStore.set("auth-token", token, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 7 * 24 * 60 * 60,
+  });
 
   return new NextResponse(null, { status: 200 });
 }

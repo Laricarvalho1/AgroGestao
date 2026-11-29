@@ -29,7 +29,9 @@ export async function createUser(
   )[0];
 }
 
-export async function getUserByEmail(email: string): Promise<UserDatabaseRow> {
+export async function getUserByEmail(
+  email: string,
+): Promise<UserDatabaseRow | undefined> {
   return (
     await db
       .select()
