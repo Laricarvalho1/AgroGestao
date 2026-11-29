@@ -36,15 +36,12 @@ export class SalesContractService{
 
     async cancelContract(id: string, reason: string) {
 
-        const salesContract = await this.getById(id);
+        return await this.salesContractRepository.cancelContract(id, reason);
 
-        if (salesContract.getStatus() === "CONFIRMED") {
-            throw new Error("O cancelamento de contratos confirmados depende da verificação financeira.");
-        }
+    }
+    async registerIncomeForContract(id: string) {  
 
-        salesContract.cancelContract(reason);
-
-        return await this.salesContractRepository.cancelContract(salesContract);
+        return await this.salesContractRepository.registerIncomeForContract(id);
     }
 
     async save(dados : {
@@ -89,6 +86,12 @@ export class SalesContractService{
 
         if (["CONCLUIDA", "ARQUIVADA", "COMPLETED", "ARCHIVED"].includes(statusSafra)) {
             throw new Error("A safra está encerrada e bloqueada para operações financeiras.");
+        }
+
+        const unidadesRegistradas = await this.salesContractRepository.getHarvestUnits(salesContract.getHarvestId());
+
+        if (unidadesRegistradas.some(unit => unit !== salesContract.getUnit().trim().toLowerCase())) {
+            throw new Error("Unidades de medida incompatíveis.");
         }
 
         return this.salesContractRepository.save(salesContract);
@@ -139,6 +142,14 @@ export class SalesContractService{
         }
 
         salesContract.updateData(dados);
+
+        const unidadesRegistradas = await this.salesContractRepository.getHarvestUnits(
+            salesContract.getHarvestId()
+        );
+
+        if (unidadesRegistradas.some(unit => unit !== salesContract.getUnit().trim().toLowerCase())) {
+            throw new Error("Unidades de medida incompatíveis.");
+        }
 
         return await this.salesContractRepository.update(salesContract);
     }

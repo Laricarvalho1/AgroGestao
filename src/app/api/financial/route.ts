@@ -7,6 +7,8 @@ import {
 } from "@/modules/financial/financial-entry.dto";
 import { FinancialEntry } from "@/modules/financial/financial-entry.entity";
 import { NextRequest, NextResponse } from "next/server";
+import { SalesContractService } from "@/modules/sales-contracts/sales-contract.service";
+import { isUUID } from "@/lib/uuid";
 
 export async function GET(): Promise<NextResponse> {
   const admin = await requireAdmin();
@@ -25,6 +27,39 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   if (!admin) return NextResponse.json({ error: "Acesso negado" }, { status: 403 });
 
   const body = await req.json();
+
+  if (body && typeof body === "object" &&!Array.isArray(body) &&"contract_id" in body) {
+
+      if (typeof body.contract_id !== "string" ||!isUUID(body.contract_id)) {
+          return NextResponse.json({ error: "ID de contrato inválido" }, { status: 400 });
+      }
+
+      try {
+          const row = await new SalesContractService()
+              .registerIncomeForContract(body.contract_id);
+
+          const entity = FinancialEntry.fromDB(row)!;
+
+          return NextResponse.json(ResponseFinancialEntryDTO.fromEntry(entity), { status: 201 });
+
+      } catch (erro) {
+
+          const message = erro instanceof Error? erro.message: "Erro interno ao lançar receita";
+
+          const status =message === "Contrato de Venda não encontrado."? 404: [
+                      "Somente contratos confirmados podem gerar receita.",
+                      "Este contrato já possui lançamento financeiro."
+                  ].includes(message)? 409: 500;
+
+          return NextResponse.json({ error: message },{ status }
+          );
+      }
+  }
+
+  if (body &&body.type === "INCOME" &&typeof body.category === "string" && body.category.trim().toLowerCase() === "venda de produção") {
+      return NextResponse.json({error: "Para registrar a receita de venda, informe contract_id."},{ status: 400 });
+  }
+
   const parsed = createFinancialEntrySchema.safeParse(body);
 
   if (!parsed.success) {

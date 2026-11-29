@@ -33,17 +33,14 @@ export class SalesContract {
     ){
 
 
-        // verifica se o comprador foi informado corretamente
         if (typeof buyer !== "string" || buyer.trim().length === 0 || buyer.length > 150) {
             throw new Error("O comprador é inválido.");
         }
 
-        // verifica se a quantity é maior que zero
         if (!Number.isFinite(quantity) || quantity <= 0) {
             throw new Error("A quantity deve ser maior que zero.");
         }
 
-        // verifica se o preço é maior que zero
         if (!Number.isFinite(unit_price) || unit_price <= 0) {
             throw new Error("O preço unitário deve ser maior que zero.");
         }
@@ -52,14 +49,12 @@ export class SalesContract {
             throw new Error("A unidade de medida é inválida.");
         }
 
-        // verifica se a data está no formato correto
         if (typeof contract_date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(contract_date)) {
             throw new Error("A data do contrato é inválida.");
         }
 
         const data = new Date(contract_date + "T00:00:00Z");
 
-        // verifica se a data realmente existe
         if (Number.isNaN(data.getTime()) || data.toISOString().slice(0, 10) !== contract_date) {
             throw new Error("A data do contrato é inválida.");
         }
@@ -76,7 +71,6 @@ export class SalesContract {
             throw new Error("A condição de pagamento é inválida.");
         }
 
-        // cpf/cnpj e contact são opcionais, mas precisam ser válidos se forem informados
         if (tax_id !== null && (typeof tax_id !== "string" || tax_id.trim().length === 0 || tax_id.length > 18)) {
             throw new Error("O CPF/CNPJ é inválido.");
         }
@@ -94,19 +88,16 @@ export class SalesContract {
             throw new Error("A justificativa do cancelamento é inválida.");
         }
 
-        // não permite criar um contrato cancelado sem justificativa
         if (status === "CANCELLED" && cancellation_reason === null) {
             throw new Error("Contrato cancelado deve possuir justificativa.");
         }
 
-        // calcula o valor total da venda, deixando com duas casas decimais
         const valorCalculado = Number((quantity * unit_price).toFixed(2));
 
         if (!Number.isFinite(valorCalculado) || valorCalculado <= 0 || valorCalculado > 99999999.99) {
             throw new Error("O valor total do contrato é inválido.");
         }
 
-        // atribui os dados validados ao contrato
         this.id = id;
         this.buyer = buyer;
         this.quantity = quantity;
@@ -125,7 +116,6 @@ export class SalesContract {
 
     getId(): string {
 
-        // impede retornar o id de um contrato que ainda não foi salvo no banco
         if (this.id === null) {
             throw new Error("Contrato ainda não foi salvo.");
         }
@@ -186,7 +176,6 @@ export class SalesContract {
     }
 
 
-    // retorna todas as informações do contrato
     getAllInformation() {
         return {
             id: this.id,
@@ -207,7 +196,6 @@ export class SalesContract {
     }
 
     confirmContract(): void {
-        // só permite confirmar contracts pendentes
         if (this.status !== "PENDING") {
             throw new Error("Contrato não pode ser confirmado.");
         }
@@ -217,8 +205,7 @@ export class SalesContract {
 
     cancelContract(reason: string): void {
 
-        // impede cancel um contrato que já foi cancelado
-        if (this.status !== "PENDING") {
+        if (this.status === "CANCELLED") {
             throw new Error("O contrato já está cancelado.");
         }
 
@@ -226,7 +213,7 @@ export class SalesContract {
             throw new Error("A justificativa do cancelamento é obrigatória.");
         }
 
-        this.cancellation_reason = reason;
+        this.cancellation_reason = reason.trim();
         this.status = "CANCELLED";
     }
 
@@ -243,13 +230,10 @@ export class SalesContract {
         contact?: string | null
     }): void {
 
-        // só permite update contracts que ainda estão pendentes
         if (this.status !== "PENDING") {
             throw new Error("Não é possível atualizar um contrato confirmado ou cancelado.");
         }
 
-        // cria um contrato temporário com os novos dados para validar tudo novamente
-        // os campos não informados continuam com os valores anteriores
         const contratoAtualizado = new SalesContract(
             this.id,
             dados.buyer ?? this.buyer,
@@ -264,7 +248,6 @@ export class SalesContract {
             dados.contact === undefined ? this.contact : dados.contact
         );
 
-        // passa os dados já validados para o contrato original
         this.buyer = contratoAtualizado.getBuyer();
         this.quantity = contratoAtualizado.getQuantity();
         this.unit_price = contratoAtualizado.getUnitPrice();

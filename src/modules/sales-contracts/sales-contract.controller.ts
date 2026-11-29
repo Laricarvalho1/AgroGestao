@@ -146,30 +146,32 @@ export class SalesContractController {
         }
     }
 
-    async cancelContract(id: string, req: NextRequest) {
+   async cancelContract(id: string, req: NextRequest) {
 
-        if (!isUUID(id)) {
-            return NextResponse.json({ erro: "ID inválido." }, { status: 400 });
-        }
+    if (!isUUID(id)) {
+        return NextResponse.json({ erro: "ID inválido." }, { status: 400 });
+    }
 
-        try {
-            const dados = await req.json();
+    try {
+        const dados = await req.json();
 
-            const contract = await this.salesContractService.cancelContract(
-                id,
-                dados.reason
-            );
+        const contract = await this.salesContractService.cancelContract(id, dados.reason);
 
-            return NextResponse.json(contract.getAllInformation());
+        return NextResponse.json(contract.getAllInformation());
 
-        } catch (erro) {
-            if (erro instanceof Error) {
-                return NextResponse.json({ erro: erro.message },{ status: 400 });
+    } catch (erro) {
+        if (erro instanceof Error) {
+
+            if (erro.message ==="Existem receitas antigas sem vínculo nesta safra; concilie o financeiro antes de cancelar.") {
+                return NextResponse.json({ erro: erro.message }, { status: 409 });
             }
 
-            return NextResponse.json({ erro: "Erro interno." }, { status: 500 });
+            return NextResponse.json({ erro: erro.message },{ status: 400 });
         }
+
+        return NextResponse.json({ erro: "Erro interno." }, { status: 500 });
     }
+}
 
         async remove(id: string) {
 
@@ -219,6 +221,10 @@ export class SalesContractController {
 
                 if (erro.message === "Contrato de Venda não encontrado.") {
                     return NextResponse.json({ erro: erro.message }, { status: 404 });
+                }
+
+                if (erro.message.startsWith("Saldo disponível:")) {
+                    return NextResponse.json({ erro: erro.message },{ status: 422 });
                 }
 
                 if (erro.message.startsWith("Saldo colhido insuficiente.")) {
