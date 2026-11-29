@@ -1,5 +1,5 @@
 import { db, Executor } from "./db";
-import { desc, eq, gt, gte, ilike, and, inArray, isNull, lte, sql, DrizzleQueryError } from "drizzle-orm";
+import { asc, desc, eq, gt, gte, ilike, and, inArray, isNotNull, isNull, lte, sql, DrizzleQueryError } from "drizzle-orm";
 
 import * as schema from "./schema";
 import { UserDatabaseRow } from "@/modules/users/user.entity";
@@ -18,8 +18,11 @@ import {
   newAverageCost,
   RecordSupplyLossFailure,
   RecordSupplyLossInput,
+  lotStatus,
+  SupplyAlerts,
   SupplyItem,
   SupplyLot,
+  SupplyLotAlert,
   SupplyMovementFilters,
   SupplyMovementPage,
   toSupplyItem,
@@ -384,6 +387,45 @@ export async function listSupplyLots(
     .where(and(eq(schema.supplyLotsTable.supply_id, supplyId), gt(schema.supplyLotsTable.balance, 0)))
     .orderBy(sql`${schema.supplyLotsTable.expiry_date} asc nulls last`, schema.supplyLotsTable.created_at);
   return { ok: true, value: lots.map((lot) => toSupplyLot(lot, today)) };
+}
+
+export async function listSupplyAlerts(today: string): Promise<SupplyAlerts> {
+  const supplies = await listSupplies({});
+
+  const datedLots = await db
+    .select({
+      lot: schema.supplyLotsTable,
+      supply_name: schema.suppliesTable.name,
+      unit: schema.suppliesTable.unit,
+    })
+    .from(schema.supplyLotsTable)
+    .innerJoin(schema.suppliesTable, eq(schema.suppliesTable.id, schema.supplyLotsTable.supply_id))
+    .where(and(gt(schema.supplyLotsTable.balance, 0), isNotNull(schema.supplyLotsTable.expiry_date)))
+    .orderBy(asc(schema.supplyLotsTable.expiry_date), asc(schema.suppliesTable.name));
+
+  const expiringLots: SupplyLotAlert[] = [];
+  const expiredLots: SupplyLotAlert[] = [];
+  for (const { lot, supply_name, unit } of datedLots) {
+    if (!lot.expiry_date) continue;
+    const alert: SupplyLotAlert = {
+      supply_id: lot.supply_id,
+      supply_name,
+      unit,
+      lot_id: lot.id,
+      lot_number: lot.lot_number,
+      expiry_date: lot.expiry_date,
+      balance: lot.balance,
+    };
+    const status = lotStatus(lot.expiry_date, today);
+    if (status === "EXPIRING") expiringLots.push(alert);
+    if (status === "EXPIRED") expiredLots.push(alert);
+  }
+
+  return {
+    replenish: supplies.filter((supply) => supply.status === "REPLENISH"),
+    expiring_lots: expiringLots,
+    expired_lots: expiredLots,
+  };
 }
 
 export type CreateSupplyEntryErrorCode =

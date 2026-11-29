@@ -231,6 +231,22 @@ export function toSupplyLot(lot: SupplyLotSelect, today: string): SupplyLot {
   };
 }
 
+export type SupplyLotAlert = {
+  supply_id: string;
+  supply_name: string;
+  unit: SupplyUnit;
+  lot_id: string;
+  lot_number: string | null;
+  expiry_date: string;
+  balance: number;
+};
+
+export type SupplyAlerts = {
+  replenish: SupplyItem[];
+  expiring_lots: SupplyLotAlert[];
+  expired_lots: SupplyLotAlert[];
+};
+
 export function stockStatus(balance: number, minStock: number): SupplyStockStatus {
   return balance <= minStock ? "REPLENISH" : "NORMAL";
 }
