@@ -157,7 +157,7 @@ export async function deleteFinancialEntry(id: string): Promise<boolean> {
   return deleted.length > 0;
 }
 
-// 1-Registrar Apontamento de Colheita e calcular rendimento (UC07)
+// 1-Registrar Apontamento de Colheita e calcular rendimento
 export async function createHarvestRecord(dto: CreateHarvestRecordDTO) {
   return await db.transaction(async (tx) => {
     // Busca a safra para validar se está em andamento
@@ -188,7 +188,7 @@ export async function createHarvestRecord(dto: CreateHarvestRecordDTO) {
         .returning()
     )[0];
 
-    //busca todos os apontamentos daquela safra para calcular o acumulado
+    // Busca todos os apontamentos daquela safra para calcular o acumulado
     const allRecords = await tx
       .select()
       .from(schema.harvestRecordsTable)
@@ -199,14 +199,42 @@ export async function createHarvestRecord(dto: CreateHarvestRecordDTO) {
       0
     );
 
+    // Busca a área do talhão (ou propriedade) sem abortar a transação
+    let areaHectares = 0;
+    const tableCheck = await tx.execute(
+      sql`SELECT to_regclass('public.plots') AS tbl`
+    );
+    const plotsExists = Boolean(
+      (tableCheck.rows?.[0] as { tbl?: string | null } | undefined)?.tbl
+    );
+
+    if (plotsExists) {
+      const plotRes = await tx.execute(
+        sql`SELECT area_hectares FROM plots WHERE id = ${harvest.plot_id} LIMIT 1`
+      );
+      const row = plotRes.rows?.[0] as
+        | { area_hectares?: string | number }
+        | undefined;
+      areaHectares = Number(row?.area_hectares ?? 0);
+    }
+
+    if (areaHectares <= 0) {
+      const props = await tx.select().from(schema.propertiesTable).limit(1);
+      areaHectares = Number(props[0]?.total_area_hectares ?? 0);
+    }
+
+    const yieldPerHectare =
+      areaHectares > 0 ? Number((totalHarvested / areaHectares).toFixed(2)) : 0;
+
     return {
       record: newRecord,
       accumulated_volume: totalHarvested,
+      area_hectares: areaHectares,
+      yield_per_hectare: yieldPerHectare,
     };
   });
 }
-
-// 2-Listar lançamentos financeiros filtrados para o DRE (UC12)
+// 2-Listar lançamentos financeiros filtrados para o dre
 export async function getFinancialEntriesForDRE(filters: {
   property_id: string;
   harvest_id?: string;
