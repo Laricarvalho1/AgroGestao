@@ -1,4 +1,11 @@
-import { supplyCategoryEnum, SupplySelect, supplyUnitEnum, type SupplyCategory, type SupplyUnit } from "@/db/schema";
+import {
+  supplyCategoryEnum,
+  SupplyLotSelect,
+  SupplySelect,
+  supplyUnitEnum,
+  type SupplyCategory,
+  type SupplyUnit,
+} from "@/db/schema";
 import z from "zod";
 
 export type SupplyStockStatus = "NORMAL" | "REPLENISH";
@@ -90,6 +97,41 @@ export function localDate(date: Date = new Date()): string {
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return `${date.getFullYear()}-${month}-${day}`;
+}
+
+export type SupplyLotStatus = "NORMAL" | "EXPIRING" | "EXPIRED";
+
+export type SupplyLot = {
+  id: string;
+  lot_number: string | null;
+  expiry_date: string | null;
+  balance: number;
+  status: SupplyLotStatus;
+};
+
+const expiryWarningDays = 30;
+
+function addDays(date: string, days: number): string {
+  const result = new Date(`${date}T00:00:00Z`);
+  result.setUTCDate(result.getUTCDate() + days);
+  return result.toISOString().slice(0, 10);
+}
+
+export function lotStatus(expiryDate: string | null, today: string): SupplyLotStatus {
+  if (!expiryDate) return "NORMAL";
+  if (expiryDate < today) return "EXPIRED";
+  if (expiryDate <= addDays(today, expiryWarningDays)) return "EXPIRING";
+  return "NORMAL";
+}
+
+export function toSupplyLot(lot: SupplyLotSelect, today: string): SupplyLot {
+  return {
+    id: lot.id,
+    lot_number: lot.lot_number,
+    expiry_date: lot.expiry_date,
+    balance: lot.balance,
+    status: lotStatus(lot.expiry_date, today),
+  };
 }
 
 export function stockStatus(balance: number, minStock: number): SupplyStockStatus {

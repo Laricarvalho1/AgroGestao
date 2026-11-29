@@ -1,5 +1,5 @@
 import { db, Executor } from "./db";
-import { desc, eq, ilike, and, inArray, isNull, sql, DrizzleQueryError } from "drizzle-orm";
+import { desc, eq, gt, ilike, and, inArray, isNull, sql, DrizzleQueryError } from "drizzle-orm";
 
 import * as schema from "./schema";
 import { UserDatabaseRow } from "@/modules/users/user.entity";
@@ -15,7 +15,9 @@ import {
   CreateSupplyInput,
   newAverageCost,
   SupplyItem,
+  SupplyLot,
   toSupplyItem,
+  toSupplyLot,
   UpdateSupplyInput,
 } from "@/modules/supplies/supply";
 import {
@@ -358,6 +360,24 @@ export async function createSupply(
     if (isUniqueViolation(err)) return { ok: false, code: "DUPLICATE" };
     throw err;
   }
+}
+
+export async function listSupplyLots(
+  supplyId: string,
+  today: string,
+): Promise<{ ok: true; value: SupplyLot[] } | { ok: false; error: { code: "NOT_FOUND" } }> {
+  const [supply] = await db
+    .select({ id: schema.suppliesTable.id })
+    .from(schema.suppliesTable)
+    .where(eq(schema.suppliesTable.id, supplyId));
+  if (!supply) return { ok: false, error: { code: "NOT_FOUND" } };
+
+  const lots = await db
+    .select()
+    .from(schema.supplyLotsTable)
+    .where(and(eq(schema.supplyLotsTable.supply_id, supplyId), gt(schema.supplyLotsTable.balance, 0)))
+    .orderBy(sql`${schema.supplyLotsTable.expiry_date} asc nulls last`, schema.supplyLotsTable.created_at);
+  return { ok: true, value: lots.map((lot) => toSupplyLot(lot, today)) };
 }
 
 export type CreateSupplyEntryErrorCode =

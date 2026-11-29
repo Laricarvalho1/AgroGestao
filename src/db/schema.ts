@@ -48,6 +48,8 @@ export type SupplyCategory = (typeof supplyCategoryEnum.enumValues)[number];
 
 export type SupplySelect = typeof suppliesTable.$inferSelect;
 
+export type SupplyLotSelect = typeof supplyLotsTable.$inferSelect;
+
 export const stockMovementTypeEnum = pgEnum("stock_movement_type_enum", [
   "PURCHASE_IN", // entrada compra
   "FIELD_APPLICATION_OUT", // saída manejo
