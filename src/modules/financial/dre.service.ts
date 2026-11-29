@@ -35,9 +35,11 @@ export async function generateOperationalDRE(filters: DREQueryDTO) {
     if (filters.harvest_id && entry.harvest_id !== filters.harvest_id) {
       return false;
     }
-    if (filters.start_date && entry.entry_date < filters.start_date) {
-      return false;
-    }
+    if (filters.start_date) {
+  const startOfDay = new Date(filters.start_date);
+  startOfDay.setUTCHours(0, 0, 0, 0);
+  if (entry.entry_date < startOfDay) return false;
+}
     if (filters.end_date) {
       const endOfDay = new Date(filters.end_date);
       endOfDay.setUTCHours(23, 59, 59, 999);
@@ -58,11 +60,11 @@ export async function generateOperationalDRE(filters: DREQueryDTO) {
     (acc, item) => acc + Number(item.amount),
     0
   );
-  const netProfit = totalIncome - totalExpense; // rf-046
+  const netProfit = totalIncome - totalExpense; 
   const profitMargin =
     totalIncome > 0 ? Number(((netProfit / totalIncome) * 100).toFixed(2)) : 0;
 
-  //4) agrupa despesas por categoria com lista individual para Drill-Down (RN02)
+  //4) agrupa despesas por categoria com lista individual para Drill-Down
   const categoryMap = new Map<string, DRECategorySummary>();
 
   for (const item of expenseEntries) {

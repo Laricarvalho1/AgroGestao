@@ -160,12 +160,9 @@ export default function DREPage() {
           </p>
         </div>
 
-        <span className="inline-flex items-center gap-2 rounded-lg border border-[#bdc7b9] bg-[#efeeeb] px-3 py-2 text-xs font-semibold">
-          <FiBarChart2 className="text-primary" /> Protocolo:
-        </span>
       </header>
 
-      {/* filtros de consolidação */}
+      {/* filtros */}
       <section className="rounded-2xl border border-[#bdc7b9] bg-white p-5 shadow-sm">
         <div className="mb-4 flex items-center gap-2 text-sm font-bold text-gray-800">
           <FiFilter className="text-primary" />
