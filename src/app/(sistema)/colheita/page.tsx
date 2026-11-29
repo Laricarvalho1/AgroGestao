@@ -193,8 +193,19 @@ export default function ColheitaPage() {
         setApiError(data?.error ?? "Erro ao registrar apontamento de colheita.");
         return;
       }
-
-      setReceipt(data);
+    //alterei aqui para ajustar função registrarColheita
+    const r = data.receipt ?? data;
+      setReceipt({
+        id: r.ticket_id ?? r.id,
+        harvest_id: r.harvest_id,
+        volume_harvested: String(r.volume_harvested),
+        unit: r.unit,
+        weighing_ticket: r.weighing_ticket,
+        storage_destination: r.storage_destination,
+        harvest_date: r.harvest_date,
+      });
+      // vai até aq o ajuste
+      //setReceipt(data);
       limparFormulario();
     } catch {
       setApiError("Erro de conexão ao registrar apontamento de colheita.");

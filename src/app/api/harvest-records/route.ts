@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
   } catch (error: unknown) {
     const err = error as Error & { code?: string };
 
-    // Tratamento dos Fluxos de Exceção e Regras de Negócio do UC07
+    // Tratamento dos fluxos de exceção e regras de negócio
     if (err.message === "HARVEST_NOT_FOUND") {
       return NextResponse.json(
         { error: "Safra não encontrada no sistema." },

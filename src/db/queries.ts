@@ -155,7 +155,7 @@ export async function deleteFinancialEntry(id: string): Promise<boolean> {
   return deleted.length > 0;
 }
 
-// 1-Registrar Apontamento de Colheita e calcular rendimento (UC07)
+// 1-Registrar Apontamento de Colheita e calcular rendimento
 export async function createHarvestRecord(dto: CreateHarvestRecordDTO) {
   return await db.transaction(async (tx) => {
     // Busca a safra para validar se está em andamento
@@ -204,7 +204,7 @@ export async function createHarvestRecord(dto: CreateHarvestRecordDTO) {
   });
 }
 
-// 2-Listar lançamentos financeiros filtrados para o DRE (UC12)
+// 2-Listar lançamentos financeiros filtrados para o dre
 export async function getFinancialEntriesForDRE(filters: {
   property_id: string;
   harvest_id?: string;
