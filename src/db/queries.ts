@@ -1,5 +1,5 @@
 import { db, Executor } from "./db";
-import { desc, eq, ilike, and, isNull, sql, DrizzleQueryError } from "drizzle-orm";
+import { desc, eq, ilike, and, inArray, isNull, sql, DrizzleQueryError } from "drizzle-orm";
 
 import * as schema from "./schema";
 import { UserDatabaseRow } from "@/modules/users/user.entity";
@@ -18,6 +18,13 @@ import {
   toSupplyItem,
   UpdateSupplyInput,
 } from "@/modules/supplies/supply";
+import {
+  FieldActivity,
+  FieldActivityItem,
+  isHarvestInProgress,
+  RegisterFieldActivityFailure,
+  RegisterFieldActivityInput,
+} from "@/modules/field-activities/field-activity";
 
 export async function createUser(
   user: RegisterUserDTO,
@@ -451,6 +458,163 @@ export async function createSupplyEntry(
     return { ok: true, value };
   } catch (err) {
     if (err instanceof CreateSupplyEntryError) return { ok: false, code: err.code };
+    throw err;
+  }
+}
+
+export class RegisterFieldActivityError extends Error {
+  constructor(readonly failure: RegisterFieldActivityFailure) {
+    super(failure.code);
+  }
+}
+
+export async function registerFieldActivity(
+  userId: string,
+  input: RegisterFieldActivityInput,
+  today: string,
+): Promise<{ ok: true; value: FieldActivity } | { ok: false; error: RegisterFieldActivityFailure }> {
+  try {
+    const value = await db.transaction(async (tx) => {
+      const [harvest] = await tx
+        .select()
+        .from(schema.harvestsTable)
+        .where(eq(schema.harvestsTable.id, input.harvest_id));
+      if (!harvest) throw new RegisterFieldActivityError({ code: "HARVEST_NOT_FOUND" });
+      if (!isHarvestInProgress(harvest.status))
+        throw new RegisterFieldActivityError({ code: "HARVEST_NOT_ACTIVE", details: { status: harvest.status } });
+
+      const [equipment] = await tx
+        .select()
+        .from(schema.equipmentsTable)
+        .where(eq(schema.equipmentsTable.id, input.equipment_id))
+        .for("update");
+      if (!equipment) throw new RegisterFieldActivityError({ code: "EQUIPMENT_NOT_FOUND" });
+      if (equipment.status !== "AVAILABLE") throw new RegisterFieldActivityError({ code: "EQUIPMENT_UNAVAILABLE" });
+      const currentHourMeter = Number(equipment.current_hour_meter);
+      if (input.hour_meter < currentHourMeter)
+        throw new RegisterFieldActivityError({
+          code: "HOUR_METER_BELOW_CURRENT",
+          details: { current: currentHourMeter },
+        });
+
+      const lotIds = input.items.map((item) => item.lot_id);
+      const lotOwners = lotIds.length
+        ? await tx
+            .select({ id: schema.supplyLotsTable.id, supply_id: schema.supplyLotsTable.supply_id })
+            .from(schema.supplyLotsTable)
+            .where(inArray(schema.supplyLotsTable.id, lotIds))
+        : [];
+      const missingLot = lotIds.find((id) => !lotOwners.some((owner) => owner.id === id));
+      if (missingLot) throw new RegisterFieldActivityError({ code: "LOT_NOT_FOUND", details: { lot_id: missingLot } });
+
+      const supplyIds = [...new Set(lotOwners.map((owner) => owner.supply_id))];
+      const supplies = supplyIds.length
+        ? await tx
+            .select()
+            .from(schema.suppliesTable)
+            .where(inArray(schema.suppliesTable.id, supplyIds))
+            .orderBy(schema.suppliesTable.id)
+            .for("update")
+        : [];
+      const lots = lotIds.length
+        ? await tx.select().from(schema.supplyLotsTable).where(inArray(schema.supplyLotsTable.id, lotIds))
+        : [];
+
+      for (const item of input.items) {
+        const lot = lots.find((candidate) => candidate.id === item.lot_id)!;
+        const supply = supplies.find((candidate) => candidate.id === lot.supply_id)!;
+        if (!supply.active)
+          throw new RegisterFieldActivityError({ code: "SUPPLY_INACTIVE", details: { supply_id: supply.id } });
+        if (lot.expiry_date && lot.expiry_date < today)
+          throw new RegisterFieldActivityError({
+            code: "EXPIRED_LOT",
+            details: { lot_number: lot.lot_number, expiry_date: lot.expiry_date },
+          });
+        if (lot.balance < item.quantity)
+          throw new RegisterFieldActivityError({
+            code: "INSUFFICIENT_BALANCE",
+            details: { lot_number: lot.lot_number, available: lot.balance, requested: item.quantity, unit: supply.unit },
+          });
+      }
+
+      const [activity] = await tx
+        .insert(schema.fieldActivitiesTable)
+        .values({
+          harvest_id: input.harvest_id,
+          equipment_id: input.equipment_id,
+          user_id: userId,
+          activity_type: input.activity_type,
+          activity_date: input.activity_date,
+          hour_meter: input.hour_meter,
+          notes: input.notes ?? null,
+        })
+        .returning();
+
+      await tx
+        .update(schema.equipmentsTable)
+        .set({ current_hour_meter: input.hour_meter.toFixed(2), updated_at: new Date() })
+        .where(eq(schema.equipmentsTable.id, input.equipment_id));
+
+      const items: FieldActivityItem[] = [];
+      for (const item of input.items) {
+        const lot = lots.find((candidate) => candidate.id === item.lot_id)!;
+        const supply = supplies.find((candidate) => candidate.id === lot.supply_id)!;
+
+        await tx
+          .update(schema.supplyLotsTable)
+          .set({ balance: sql`${schema.supplyLotsTable.balance} - ${item.quantity}`, updated_at: new Date() })
+          .where(eq(schema.supplyLotsTable.id, lot.id));
+        const resultingBalance = await getSupplyBalance(tx, supply.id);
+
+        await tx.insert(schema.stockMovementsTable).values({
+          lot_id: lot.id,
+          user_id: userId,
+          type: "FIELD_APPLICATION_OUT",
+          quantity: -item.quantity,
+          resulting_balance: resultingBalance,
+          unit_cost: supply.average_cost,
+          movement_date: input.activity_date,
+          harvest_id: input.harvest_id,
+          field_activity_id: activity.id,
+        });
+
+        items.push({
+          lot_id: lot.id,
+          supply_id: supply.id,
+          quantity: item.quantity,
+          unit_cost: supply.average_cost,
+          cost: Math.round(item.quantity * supply.average_cost * 100) / 100,
+          resulting_balance: resultingBalance,
+        });
+      }
+
+      const totalCost = Math.round(items.reduce((sum, item) => sum + item.cost, 0) * 100) / 100;
+      if (totalCost > 0) {
+        await tx.insert(schema.financialEntriesTable).values({
+          property_id: equipment.property_id,
+          harvest_id: input.harvest_id,
+          type: "EXPENSE",
+          category: "Insumos",
+          amount: totalCost.toFixed(2),
+          entry_date: new Date(`${input.activity_date}T12:00:00`),
+        });
+      }
+
+      return {
+        id: activity.id,
+        harvest_id: activity.harvest_id,
+        equipment_id: activity.equipment_id,
+        activity_type: activity.activity_type,
+        activity_date: activity.activity_date,
+        hour_meter: activity.hour_meter,
+        notes: activity.notes,
+        total_cost: totalCost,
+        items,
+      };
+    });
+    return { ok: true, value };
+  } catch (err) {
+    if (err instanceof RegisterFieldActivityError) return { ok: false, error: err.failure };
     throw err;
   }
 }
