@@ -1,5 +1,3 @@
-// Formato da ordem de serviço como a API devolve (GET /api/service-orders)
-
 import type { Tom } from "@/components/ui/Selo";
 
 export type StatusOrdem = "OPEN" | "IN_MAINTENANCE" | "COMPLETED";
@@ -20,7 +18,7 @@ export type OrdemServico = {
 };
 
 export const SITUACAO_ORDEM: Record<StatusOrdem, { texto: string; tom: Tom }> = {
-  OPEN: { texto: "Aberta", tom: "amarelo" },
+  OPEN: { texto: "Em aberto", tom: "amarelo" },
   IN_MAINTENANCE: { texto: "Em manutenção", tom: "amarelo" },
   COMPLETED: { texto: "Concluída", tom: "verde" },
 };
@@ -30,7 +28,7 @@ export const ROTULO_TIPO: Record<TipoManutencao, string> = {
   CORRECTIVE: "Corretiva",
 };
 
-// A API só permite excluir OS aberta e sem custos registrados
+// A API só exclui OS aberta e sem custos
 export function podeExcluir(ordem: OrdemServico): boolean {
   return ordem.status === "OPEN" && ordem.parts_cost === 0 && ordem.labor_cost === 0;
 }

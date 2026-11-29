@@ -20,10 +20,8 @@ export type Contrato = {
   cancellation_reason: string | null;
 };
 
-// GET /api/sales-contracts/balance?harvest_id={id}   (ENDPOINT NOVO, ainda não existe)
-// Saldo = total colhido da safra - contratos CONFIRMADOS (RF-087)
+// Saldo calculado na tela: colhido (harvest-records) - contratos confirmados (RF-087)
 export type SaldoSafra = {
-  harvest_id: string;
   unit: string; // unidade de produção da cultura (sc ou t)
   total_harvested: number; // total colhido
   total_sold: number; // soma dos contratos confirmados

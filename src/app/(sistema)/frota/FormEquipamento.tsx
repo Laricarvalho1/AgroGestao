@@ -1,9 +1,5 @@
 "use client";
 
-// Formulário de cadastro e edição de equipamento.
-//   POST  /api/equipments        -> cadastra
-//   PATCH /api/equipments/{id}   -> edita (a API não aceita mudar status nem propriedade)
-
 import { useState } from "react";
 import Botao from "@/components/ui/Botao";
 import { CampoReferencia, CampoTexto } from "@/components/ui/Campo";
@@ -11,7 +7,7 @@ import Modal from "@/components/ui/Modal";
 import { lerNumero, numeroParaCampo } from "@/lib/formatar";
 import { mensagemDoErro, requisitar } from "@/lib/http";
 import type { Opcao } from "@/lib/referencias";
-import { erroNumero, erroTexto, temErros, VALOR_MAXIMO } from "@/lib/validacao";
+import { erroNumero, erroTexto, temErros, VALOR_MAXIMO, type Erros } from "@/lib/validacao";
 import { isUUID } from "@/lib/uuid";
 import type { Equipamento } from "./tipos";
 
@@ -37,9 +33,9 @@ type Dados = {
 const CATEGORIAS_SUGERIDAS = ["Trator", "Colheitadeira", "Pulverizador", "Plantadeira", "Implemento", "Caminhão"];
 const ANO_MINIMO = 1900;
 
-function validar(d: Dados, atual: Equipamento | null): Record<string, string | undefined> {
+function validar(d: Dados, atual: Equipamento | null): Erros {
   const anoMaximo = new Date().getFullYear() + 1;
-  const erros: Record<string, string | undefined> = {
+  const erros: Erros = {
     identification: erroTexto(d.identification, "a identificação do equipamento", 100),
     brand: erroTexto(d.brand, "a marca", 100),
     model: erroTexto(d.model, "o modelo", 100),
@@ -58,7 +54,7 @@ function validar(d: Dados, atual: Equipamento | null): Record<string, string | u
     erros.manufacture_year = `Informe um ano entre ${ANO_MINIMO} e ${anoMaximo}.`;
   }
 
-  // O horímetro nunca pode diminuir (RF-029)
+  // horímetro nunca diminui (RF-029)
   const horimetro = lerNumero(d.current_hour_meter);
   if (!erros.current_hour_meter && atual && horimetro < atual.current_hour_meter) {
     erros.current_hour_meter = `O horímetro não pode ser menor que o atual (${numeroParaCampo(atual.current_hour_meter)} h).`;
@@ -88,14 +84,13 @@ export default function FormEquipamento({
     maintenance_interval: equipamento ? numeroParaCampo(equipamento.maintenance_interval) : "",
     property_id: "",
   });
-  const [tentou, setTentou] = useState(false); // só mostra os erros depois da 1ª tentativa de salvar
+  const [tentou, setTentou] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [erroEnvio, setErroEnvio] = useState("");
 
   const todosErros = validar(dados, equipamento);
   const erros = tentou ? todosErros : {};
 
-  // Atualiza um campo de texto: onChange={mudar("brand")}
   const mudar = (campo: keyof Dados) => (e: React.ChangeEvent<HTMLInputElement>) => {
     const valor = e.target.value;
     setDados((antigo) => ({ ...antigo, [campo]: valor }));
@@ -228,7 +223,7 @@ export default function FormEquipamento({
             disabled={enviando}
           />
 
-          {/* A propriedade só é escolhida no cadastro; a API não permite trocá-la depois */}
+          {/* a API não permite trocar a propriedade depois do cadastro */}
           {!equipamento && (
             <CampoReferencia
               id="property_id"

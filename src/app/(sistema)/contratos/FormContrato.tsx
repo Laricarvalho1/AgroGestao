@@ -1,27 +1,26 @@
 "use client";
 
-// Formulário de contrato de venda (criar e editar contrato pendente).
-//   POST  /api/sales-contracts        -> cria (pendente rota)
-//   PATCH /api/sales-contracts/{id}   -> edita (só contrato Pendente)
-//   GET   /api/sales-contracts/balance?harvest_id={id} -> saldo disponível da safra (pendente rota)
-
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Botao from "@/components/ui/Botao";
 import { CampoReferencia, CampoSelecao, CampoTexto } from "@/components/ui/Campo";
 import Modal from "@/components/ui/Modal";
-import { formatarMoeda, formatarNumero, hoje, lerNumero, numeroParaCampo } from "@/lib/formatar";
+import { formatCurrencyBRL } from "@/lib/formatters";
+import { formatarNumero, hoje, lerNumero, numeroParaCampo } from "@/lib/formatar";
 import { mensagemDoErro, requisitar } from "@/lib/http";
 import type { Opcao } from "@/lib/referencias";
 import { isUUID } from "@/lib/uuid";
-import { erroDocumento, erroNumero, erroTexto, formatarDocumento, temErros, VALOR_MAXIMO } from "@/lib/validacao";
-import { UNIDADES, type Contrato, type SaldoSafra } from "./tipos";
+import { erroDocumento, erroNumero, erroTexto, formatarDocumento, temErros, VALOR_MAXIMO, type Erros } from "@/lib/validacao";
+import { UNIDADES, type Contrato } from "./tipos";
+import PainelSaldoForm from "./SaldoDaSafra";
+import { useSaldo } from "./useSaldo";
 
 type Props = {
-  contrato: Contrato | null;
+  contrato: Contrato | null; // null = novo contrato
   propriedades: Opcao[];
   carregandoPropriedades: boolean;
   safras: Opcao[];
   carregandoSafras: boolean;
+  safraInicial?: string;
   aoCancelar: () => void;
   aoSalvar: (mensagem: string) => void;
 };
@@ -39,6 +38,7 @@ type Dados = {
   payment_terms: string;
 };
 
+// Limites das colunas do banco: quantity numeric(14,3) e unit_price numeric(14,4)
 const MAXIMO_QUANTIDADE = 99999999999;
 const MAXIMO_PRECO = 9999999999;
 
@@ -50,12 +50,13 @@ export default function FormContrato({
   carregandoPropriedades,
   safras,
   carregandoSafras,
+  safraInicial,
   aoCancelar,
   aoSalvar,
 }: Props) {
   const [dados, setDados] = useState<Dados>({
     property_id: contrato?.property_id ?? "",
-    harvest_id: contrato?.harvest_id ?? "",
+    harvest_id: contrato?.harvest_id ?? safraInicial ?? "",
     buyer: contrato?.buyer ?? "",
     tax_id: contrato?.tax_id ?? "",
     contact: contrato?.contact ?? "",
@@ -69,44 +70,24 @@ export default function FormContrato({
   const [enviando, setEnviando] = useState(false);
   const [erroEnvio, setErroEnvio] = useState("");
 
-  // ---------- saldo disponível da safra escolhida ----------
-  // Guardamos o resultado junto com o id da safra consultada. Assim, se o usuário
-  // trocar de safra, o saldo antigo é ignorado automaticamente.
-  const [consulta, setConsulta] = useState<{ harvestId: string; saldo: SaldoSafra | null } | null>(null);
   const harvestId = dados.harvest_id.trim();
+  const { escolheu, consultando, saldo } = useSaldo(harvestId);
 
-  useEffect(() => {
-    if (!isUUID(harvestId)) return;
-
-    let cancelado = false;
-    requisitar<SaldoSafra>(`/api/sales-contracts/balance?harvest_id=${harvestId}`)
-      .then((saldo) => !cancelado && setConsulta({ harvestId, saldo }))
-      .catch(() => !cancelado && setConsulta({ harvestId, saldo: null }));
-
-    return () => {
-      cancelado = true;
-    };
-  }, [harvestId]);
-
-  const consultando = isUUID(harvestId) && consulta?.harvestId !== harvestId;
-  const saldo = consulta?.harvestId === harvestId ? consulta.saldo : null;
-
-  // Com o saldo conhecido, a unidade é a da cultura e não pode ser trocada 
+  // com o saldo conhecido, a unidade é a da cultura (RF-085)
   const unidade = saldo ? saldo.unit : dados.unit;
 
-  // ---------- valor total (quantidade x preço, arredondado em centavos) ----------
+  // total = quantidade x preço, arredondado em centavos (RD-005)
   const quantidade = lerNumero(dados.quantity);
   const preco = lerNumero(dados.unit_price);
   const total = Number.isNaN(quantidade) || Number.isNaN(preco) ? null : Number((quantidade * preco).toFixed(2));
 
-  // ---------- validação ----------
-  const todosErros: Record<string, string | undefined> = {
+  const todosErros: Erros = {
     property_id: isUUID(dados.property_id.trim())
       ? undefined
       : dados.property_id.trim()
         ? "ID da propriedade inválido."
         : "Selecione a propriedade.",
-    harvest_id: isUUID(harvestId) ? undefined : harvestId ? "ID da safra inválido." : "Selecione a safra.",
+    harvest_id: escolheu ? undefined : harvestId ? "ID da safra inválido." : "Selecione a safra.",
     buyer: erroTexto(dados.buyer, "o nome ou razão social do comprador", 150),
     tax_id: erroDocumento(dados.tax_id),
     contact: dados.contact.trim().length > 150 ? "Use no máximo 150 caracteres." : undefined,
@@ -116,14 +97,16 @@ export default function FormContrato({
     unit_price: erroNumero(dados.unit_price, "o preço unitário", { casas: 4, maiorQueZero: true, max: MAXIMO_PRECO }),
     payment_terms: erroTexto(dados.payment_terms, "a condição de pagamento", 100),
   };
-  
+
+  // RF-086: a mensagem informa o saldo existente
   if (!todosErros.quantity && saldo && quantidade > saldo.available) {
     todosErros.quantity = `Quantidade maior que o saldo disponível (${formatarNumero(saldo.available, 3)} ${saldo.unit}).`;
   }
-  
+
+  // total entre R$ 0,01 e R$ 99.999.999,99
   if (!todosErros.quantity && !todosErros.unit_price && total !== null) {
     if (total <= 0) todosErros.unit_price = "O valor total do contrato deve ser de pelo menos R$ 0,01.";
-    else if (total > VALOR_MAXIMO) todosErros.unit_price = `O valor total não pode passar de ${formatarMoeda(VALOR_MAXIMO)}.`;
+    else if (total > VALOR_MAXIMO) todosErros.unit_price = `O valor total não pode passar de ${formatCurrencyBRL(VALOR_MAXIMO)}.`;
   }
 
   const erros = tentou ? todosErros : {};
@@ -195,8 +178,7 @@ export default function FormContrato({
           />
         </div>
 
-        {/* Saldo disponível para venda da safra escolhida */}
-        <SaldoDaSafra escolheuSafra={isUUID(harvestId)} consultando={consultando} saldo={saldo} />
+        <PainelSaldoForm escolheuSafra={escolheu} consultando={consultando} saldo={saldo} />
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <CampoTexto
@@ -304,7 +286,7 @@ export default function FormContrato({
         </div>
 
         <p className="rounded-lg bg-[#f8f7f6] p-3 text-base">
-          Valor total do contrato: <strong>{total === null ? "—" : formatarMoeda(total)}</strong>
+          Valor total do contrato: <strong>{total === null ? "—" : formatCurrencyBRL(total)}</strong>
         </p>
 
         {erroEnvio && (
@@ -324,51 +306,5 @@ export default function FormContrato({
         </div>
       </form>
     </Modal>
-  );
-}
-
-// Caixa com o saldo da safra 
-function SaldoDaSafra({
-  escolheuSafra,
-  consultando,
-  saldo,
-}: {
-  escolheuSafra: boolean;
-  consultando: boolean;
-  saldo: SaldoSafra | null;
-}) {
-  const caixa = "rounded-lg border p-3 text-sm";
-
-  if (!escolheuSafra) {
-    return <p className={`${caixa} border-gray-200 bg-gray-50 text-gray-700`}>Selecione a safra para ver o saldo disponível para venda.</p>;
-  }
-
-  if (consultando) {
-    return <p className={`${caixa} border-gray-200 bg-gray-50 text-gray-700`}>Consultando saldo da safra...</p>;
-  }
-
-  if (!saldo) {
-    return (
-      <p role="status" className={`${caixa} border-amber-300 bg-amber-50 text-amber-900`}>
-        Não foi possível consultar o saldo desta safra agora. Você pode salvar o contrato, mas o saldo será conferido na hora de
-        confirmá-lo.
-      </p>
-    );
-  }
-
-  const semSaldo = saldo.available <= 0;
-
-  return (
-    <div role="status" className={`${caixa} ${semSaldo ? "border-red-300 bg-red-50 text-red-900" : "border-green-300 bg-green-50 text-green-900"}`}>
-      <p className="font-semibold">Saldo disponível para venda</p>
-      <p className="text-2xl font-bold">
-        {formatarNumero(saldo.available, 3)} {saldo.unit}
-      </p>
-      <p className="mt-1 text-xs">
-        Colhido: {formatarNumero(saldo.total_harvested, 3)} {saldo.unit} · Vendido (contratos confirmados):{" "}
-        {formatarNumero(saldo.total_sold, 3)} {saldo.unit}
-        {semSaldo && " · Sem saldo para novas vendas."}
-      </p>
-    </div>
   );
 }
