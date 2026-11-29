@@ -7,7 +7,6 @@ type Contexto = {
     params: Promise<{ equipmentId: string }>
 };
 
-// busca a ordem de serviço aberta de um equipment
 export async function GET(req: NextRequest, contexto: Contexto) {
 
     const { equipmentId } = await contexto.params;

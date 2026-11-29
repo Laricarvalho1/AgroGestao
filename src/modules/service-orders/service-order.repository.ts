@@ -42,10 +42,8 @@
             description: string;
         }) {
 
-            // salva OS e indisponibiliza o equipamento na mesma transação
             return await db.transaction(async (tx) => {
 
-                // bloqueia o equipamento para impedir duas aberturas simultâneas
                 const [equipamento] = await tx.select().from(equipmentsTable)
                     .where(eq(equipmentsTable.id, dados.equipment_id)).for("update");
 
@@ -106,7 +104,6 @@
             description?: string;
         }) {
 
-            // impede edições de OS concluídas mesmo se outra requisição alterou o status
             return await db.transaction(async (tx) => {
 
                 const [atual] = await tx.select().from(serviceOrdersTable)
@@ -118,7 +115,6 @@
 
                 const ordemServico = ServiceOrder.fromDB(atual)!;
 
-                // utiliza os métodos da entidade para validar e alterar os dados
                 if (dados.maintenance_type !== undefined) {
                     ordemServico.changeMaintenanceType(dados.maintenance_type);
                 }
@@ -149,7 +145,6 @@
                     throw new Error("Ordem de serviço não encontrada.");
                 }
 
-                // bloqueia o equipamento enquanto a OS é excluída
                 const [equipamento] = await tx.select().from(equipmentsTable)
                     .where(eq(equipmentsTable.id, ordem.equipment_id)).for("update");
 
@@ -164,7 +159,6 @@
                     throw new Error("Ordem de serviço não encontrada.");
                 }
 
-                // impede excluir OS encerrada, em manutenção ou com custos registrados
                 if (atual.status !== "OPEN" ||Number(atual.parts_cost) !== 0 ||Number(atual.labor_cost) !== 0) {
 
                     throw new Error("Não é possível excluir uma ordem de serviço em manutenção ou encerrada.");
@@ -172,13 +166,11 @@
 
                 await tx.delete(serviceOrdersTable).where(eq(serviceOrdersTable.id, id));
 
-                // verifica se existe outra OS ativa para o equipamento
                 const [outraAberta] = await tx.select({id: serviceOrdersTable.id}).from(serviceOrdersTable)
                     .where(and(
                         eq(serviceOrdersTable.equipment_id, atual.equipment_id),
                         inArray(serviceOrdersTable.status, ["OPEN", "IN_MAINTENANCE"]))).limit(1);
 
-                // libera o equipamento se não existir outra OS ativa
                 if (!outraAberta) {
                     await tx.update(equipmentsTable).set({
                         status: "AVAILABLE",

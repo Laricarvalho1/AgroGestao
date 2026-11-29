@@ -12,7 +12,6 @@ export class SalesContractController {
             const filtros = req.nextUrl.searchParams;
             const status = filtros.get("status");
 
-            // verifica se o status passado no filtro é válido
             if (status !== null &&
                 status !== "PENDING" &&
                 status !== "CONFIRMED" &&
@@ -20,7 +19,6 @@ export class SalesContractController {
                 return NextResponse.json({ erro: "Status inválido." }, { status: 400 });
             }
 
-            // recebe os UUIDs dos filtros sem converter para number
             const harvest_id = filtros.has("harvest_id")
                 ? filtros.get("harvest_id")! : undefined;
 
@@ -40,21 +38,18 @@ export class SalesContractController {
             const start_date = filtros.get("start_date") ?? undefined;
             const end_date = filtros.get("end_date") ?? undefined;
 
-            // verifica o formato das datas recebidas nos filtros
             for (const data of [start_date, end_date]) {
                 if (data !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(data)) {
                     return NextResponse.json({ erro: "Data inválida." }, { status: 400 });
                 }
             }
 
-            // impede buscar contracts em um período onde a data inicial é maior que a final
             if (start_date !== undefined &&
                 end_date !== undefined &&
                 start_date > end_date) {
                 return NextResponse.json({ erro: "Período inválido." }, { status: 400 });
             }
 
-            // passa os filtros informados para o service buscar os contracts
             const contracts = await this.salesContractService.getWithFilters({
                 buyer: filtros.get("buyer") ?? undefined,
                 harvest_id,
@@ -131,12 +126,10 @@ export class SalesContractController {
         try {
             const dados = await req.json();
 
-            // impede que os dados recebidos sejam null, array ou outro tipo inválido
             if (dados === null || typeof dados !== "object" || Array.isArray(dados)) {
                 return NextResponse.json({ erro: "Dados inválidos." }, { status: 400 });
             }
 
-            // coloca o id da url junto dos dados que serão atualizados
             const contract = await this.salesContractService.update({
                 ...dados,
                 id
@@ -207,4 +200,53 @@ export class SalesContractController {
             return NextResponse.json({ erro: "Erro interno no servidor." }, { status: 500 });
         }
     }
+
+
+    async confirmContract(id: string) {
+
+        if (!isUUID(id)) {
+            return NextResponse.json({ erro: "ID inválido." }, { status: 400 });
+        }
+
+        try {
+            const contract = await this.salesContractService.confirmContract(id);
+
+            return NextResponse.json(contract.getAllInformation());
+
+        } catch (erro) {
+
+            if (erro instanceof Error) {
+
+                if (erro.message === "Contrato de Venda não encontrado.") {
+                    return NextResponse.json({ erro: erro.message }, { status: 404 });
+                }
+
+                if (erro.message.startsWith("Saldo colhido insuficiente.")) {
+                    return NextResponse.json({ erro: erro.message },{ status: 409 });
+                }
+
+                if ([
+                    "Contrato não pode ser confirmado.",
+                    "Não é possível vender produção de uma safra cancelada.",
+                    "A safra está bloqueada para operações financeiras."
+                ].includes(erro.message)) {
+                    return NextResponse.json({ erro: erro.message }, { status: 409 });
+                }
+
+                if ([
+                    "Safra não encontrada.",
+                    "Unidades de medida incompatíveis."
+                ].includes(erro.message)) {
+                    return NextResponse.json({ erro: erro.message }, { status: 400 });
+                }
+            }
+
+            console.error(erro);
+
+            return NextResponse.json(
+                { erro: "Erro interno ao confirmar contrato." },
+                { status: 500 }
+            );
+        }
+}
 }

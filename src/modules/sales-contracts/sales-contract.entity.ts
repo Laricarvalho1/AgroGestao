@@ -218,7 +218,7 @@ export class SalesContract {
     cancelContract(reason: string): void {
 
         // impede cancel um contrato que já foi cancelado
-        if (this.status === "CANCELLED") {
+        if (this.status !== "PENDING") {
             throw new Error("O contrato já está cancelado.");
         }
 
