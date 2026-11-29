@@ -37,7 +37,7 @@ export const MENUS: Record<Perfil, ItemMenu[]> = {
     { rotulo: "Financeiro", href: "/financeiro", icone: MdAttachMoney },
     { rotulo: "DRE Operacional", href: "/dre", icone: MdBarChart },
   ],
-  // Não definido nos documentos: confirmar com o grupo
+  
   gerente: [
     { rotulo: "Início", href: "/gerente", icone: MdHome },
     { rotulo: "Estoque", href: "/estoque", icone: MdInventory },
