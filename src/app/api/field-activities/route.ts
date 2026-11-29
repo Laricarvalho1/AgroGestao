@@ -1,7 +1,7 @@
 import { registerFieldActivity } from "@/db/queries";
 import { getAuth, hasRole } from "@/lib/auth";
 import { RegisterFieldActivityFailure, registerFieldActivitySchema } from "@/modules/field-activities/field-activity";
-import { localDate } from "@/modules/supplies/supply";
+import { insufficientBalanceMessage, localDate } from "@/modules/supplies/supply";
 import { NextRequest, NextResponse } from "next/server";
 
 function failureResponse(failure: RegisterFieldActivityFailure): NextResponse {
@@ -32,13 +32,7 @@ function failureResponse(failure: RegisterFieldActivityFailure): NextResponse {
         { status: 409 },
       );
     case "INSUFFICIENT_BALANCE":
-      return NextResponse.json(
-        {
-          error: `Saldo insuficiente no lote ${failure.details.lot_number ?? "sem número"}: disponível ${failure.details.available.toLocaleString("pt-BR")} ${failure.details.unit}`,
-          ...failure,
-        },
-        { status: 409 },
-      );
+      return NextResponse.json({ error: insufficientBalanceMessage(failure.details), ...failure }, { status: 409 });
   }
 }
 

@@ -1,4 +1,4 @@
-import type { SupplyUnit } from "@/db/schema";
+import type { InsufficientBalanceDetails } from "@/modules/supplies/supply";
 import z from "zod";
 
 export type RegisterFieldActivityInput = {
@@ -59,10 +59,7 @@ export type RegisterFieldActivityFailure =
   | { code: "LOT_NOT_FOUND"; details: { lot_id: string } }
   | { code: "SUPPLY_INACTIVE"; details: { supply_id: string } }
   | { code: "EXPIRED_LOT"; details: { lot_number: string | null; expiry_date: string } }
-  | {
-      code: "INSUFFICIENT_BALANCE";
-      details: { lot_number: string | null; available: number; requested: number; unit: SupplyUnit };
-    };
+  | { code: "INSUFFICIENT_BALANCE"; details: InsufficientBalanceDetails };
 
 const harvestInProgressStatuses = ["Em Andamento", "IN_PROGRESS"];
 

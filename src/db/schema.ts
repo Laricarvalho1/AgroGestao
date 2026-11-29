@@ -57,6 +57,8 @@ export const stockMovementTypeEnum = pgEnum("stock_movement_type_enum", [
   "LOSS_DISPOSAL" // perda descarte
 ])
 
+export type StockMovementType = (typeof stockMovementTypeEnum.enumValues)[number];
+
 export const supplyUnitEnum = pgEnum("supply_unit_enum", [
   "kg",
   "L",

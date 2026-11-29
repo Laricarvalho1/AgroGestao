@@ -1,5 +1,5 @@
 import { db, Executor } from "./db";
-import { desc, eq, gt, ilike, and, inArray, isNull, sql, DrizzleQueryError } from "drizzle-orm";
+import { desc, eq, gt, gte, ilike, and, inArray, isNull, lte, sql, DrizzleQueryError } from "drizzle-orm";
 
 import * as schema from "./schema";
 import { UserDatabaseRow } from "@/modules/users/user.entity";
@@ -11,11 +11,17 @@ import { CreateFinancialEntryDTO } from "@/modules/financial/financial-entry.dto
 import { CreateHarvestRecordDTO } from "@/modules/harvest-records/create-harvest-record.dto";
 import { SupplyCategory } from "./schema";
 import {
+  AdjustSupplyStockFailure,
+  AdjustSupplyStockInput,
   CreateSupplyEntryInput,
   CreateSupplyInput,
   newAverageCost,
+  RecordSupplyLossFailure,
+  RecordSupplyLossInput,
   SupplyItem,
   SupplyLot,
+  SupplyMovementFilters,
+  SupplyMovementPage,
   toSupplyItem,
   toSupplyLot,
   UpdateSupplyInput,
@@ -637,4 +643,180 @@ export async function registerFieldActivity(
     if (err instanceof RegisterFieldActivityError) return { ok: false, error: err.failure };
     throw err;
   }
+}
+
+async function findLotForChange(
+  exec: Executor,
+  supplyId: string,
+  lotId: string,
+): Promise<
+  | { ok: true; supply: schema.SupplySelect; lot: schema.SupplyLotSelect }
+  | { ok: false; error: { code: "NOT_FOUND" } | { code: "LOT_NOT_FOUND" } }
+> {
+  const [supply] = await exec
+    .select()
+    .from(schema.suppliesTable)
+    .where(eq(schema.suppliesTable.id, supplyId))
+    .for("update");
+  if (!supply) return { ok: false, error: { code: "NOT_FOUND" } };
+
+  const [lot] = await exec
+    .select()
+    .from(schema.supplyLotsTable)
+    .where(and(eq(schema.supplyLotsTable.id, lotId), eq(schema.supplyLotsTable.supply_id, supplyId)));
+  if (!lot) return { ok: false, error: { code: "LOT_NOT_FOUND" } };
+
+  return { ok: true, supply, lot };
+}
+
+async function writeLotChange(
+  exec: Executor,
+  change: {
+    supply: schema.SupplySelect;
+    lot: schema.SupplyLotSelect;
+    delta: number;
+    type: schema.StockMovementType;
+    reason: string;
+    userId: string;
+    movementDate?: string;
+  },
+): Promise<number> {
+  await exec
+    .update(schema.supplyLotsTable)
+    .set({ balance: sql`${schema.supplyLotsTable.balance} + ${change.delta}`, updated_at: new Date() })
+    .where(eq(schema.supplyLotsTable.id, change.lot.id));
+  const resultingBalance = await getSupplyBalance(exec, change.supply.id);
+
+  await exec.insert(schema.stockMovementsTable).values({
+    lot_id: change.lot.id,
+    user_id: change.userId,
+    type: change.type,
+    quantity: change.delta,
+    resulting_balance: resultingBalance,
+    unit_cost: change.supply.average_cost,
+    reason: change.reason,
+    movement_date: change.movementDate,
+  });
+  return resultingBalance;
+}
+
+type AdjustSupplyStockResult = { ok: true; value: SupplyItem } | { ok: false; error: AdjustSupplyStockFailure };
+
+export async function adjustSupplyStock(
+  supplyId: string,
+  userId: string,
+  input: AdjustSupplyStockInput,
+): Promise<AdjustSupplyStockResult> {
+  return db.transaction(async (tx): Promise<AdjustSupplyStockResult> => {
+    const found = await findLotForChange(tx, supplyId, input.lot_id);
+    if (!found.ok) return found;
+    const { supply, lot } = found;
+    if (!supply.active) return { ok: false, error: { code: "SUPPLY_INACTIVE" } };
+
+    const delta = input.direction === "INCREASE" ? input.quantity : -input.quantity;
+    if (lot.balance + delta < 0)
+      return {
+        ok: false,
+        error: {
+          code: "INSUFFICIENT_BALANCE",
+          details: { lot_number: lot.lot_number, available: lot.balance, requested: input.quantity, unit: supply.unit },
+        },
+      };
+
+    const balance = await writeLotChange(tx, {
+      supply,
+      lot,
+      delta,
+      type: "INVENTORY_ADJUSTMENT",
+      reason: input.reason,
+      userId,
+      movementDate: input.movement_date,
+    });
+    return { ok: true, value: toSupplyItem(supply, balance) };
+  });
+}
+
+type RecordSupplyLossResult = { ok: true; value: SupplyItem } | { ok: false; error: RecordSupplyLossFailure };
+
+export async function recordSupplyLoss(
+  supplyId: string,
+  userId: string,
+  input: RecordSupplyLossInput,
+): Promise<RecordSupplyLossResult> {
+  return db.transaction(async (tx): Promise<RecordSupplyLossResult> => {
+    const found = await findLotForChange(tx, supplyId, input.lot_id);
+    if (!found.ok) return found;
+    const { supply, lot } = found;
+
+    if (lot.balance < input.quantity)
+      return {
+        ok: false,
+        error: {
+          code: "INSUFFICIENT_BALANCE",
+          details: { lot_number: lot.lot_number, available: lot.balance, requested: input.quantity, unit: supply.unit },
+        },
+      };
+
+    const balance = await writeLotChange(tx, {
+      supply,
+      lot,
+      delta: -input.quantity,
+      type: "LOSS_DISPOSAL",
+      reason: input.reason,
+      userId,
+      movementDate: input.movement_date,
+    });
+    return { ok: true, value: toSupplyItem(supply, balance) };
+  });
+}
+
+const supplyMovementPageSize = 50;
+
+export async function listSupplyMovements(
+  supplyId: string,
+  filters: SupplyMovementFilters,
+): Promise<{ ok: true; value: SupplyMovementPage } | { ok: false; error: { code: "NOT_FOUND" } }> {
+  const [supply] = await db
+    .select({ id: schema.suppliesTable.id })
+    .from(schema.suppliesTable)
+    .where(eq(schema.suppliesTable.id, supplyId));
+  if (!supply) return { ok: false, error: { code: "NOT_FOUND" } };
+
+  const conditions = and(
+    eq(schema.supplyLotsTable.supply_id, supplyId),
+    filters.type ? eq(schema.stockMovementsTable.type, filters.type) : undefined,
+    filters.from ? gte(schema.stockMovementsTable.movement_date, filters.from) : undefined,
+    filters.to ? lte(schema.stockMovementsTable.movement_date, filters.to) : undefined,
+  );
+
+  const [{ total }] = await db
+    .select({ total: sql<number>`count(*)`.mapWith(Number) })
+    .from(schema.stockMovementsTable)
+    .innerJoin(schema.supplyLotsTable, eq(schema.supplyLotsTable.id, schema.stockMovementsTable.lot_id))
+    .where(conditions);
+
+  const items = await db
+    .select({
+      id: schema.stockMovementsTable.id,
+      type: schema.stockMovementsTable.type,
+      quantity: schema.stockMovementsTable.quantity,
+      resulting_balance: schema.stockMovementsTable.resulting_balance,
+      unit_cost: schema.stockMovementsTable.unit_cost,
+      movement_date: schema.stockMovementsTable.movement_date,
+      created_at: schema.stockMovementsTable.created_at,
+      lot_number: schema.supplyLotsTable.lot_number,
+      user_name: schema.userTable.name,
+      reason: schema.stockMovementsTable.reason,
+      harvest_id: schema.stockMovementsTable.harvest_id,
+      field_activity_id: schema.stockMovementsTable.field_activity_id,
+    })
+    .from(schema.stockMovementsTable)
+    .innerJoin(schema.supplyLotsTable, eq(schema.supplyLotsTable.id, schema.stockMovementsTable.lot_id))
+    .innerJoin(schema.userTable, eq(schema.userTable.id, schema.stockMovementsTable.user_id))
+    .where(conditions)
+    .orderBy(desc(schema.stockMovementsTable.created_at), desc(schema.stockMovementsTable.id))
+    .limit(supplyMovementPageSize)
+    .offset((filters.page - 1) * supplyMovementPageSize);
+
+  return { ok: true, value: { items, total, page: filters.page, page_size: supplyMovementPageSize } };
 }

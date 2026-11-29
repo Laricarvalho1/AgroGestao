@@ -1,8 +1,10 @@
 import {
+  stockMovementTypeEnum,
   supplyCategoryEnum,
   SupplyLotSelect,
   SupplySelect,
   supplyUnitEnum,
+  type StockMovementType,
   type SupplyCategory,
   type SupplyUnit,
 } from "@/db/schema";
@@ -81,13 +83,108 @@ export type CreateSupplyEntryInput = {
   movement_date?: string;
 };
 
+const movementQuantity = z.number({ error: "Informe a quantidade" }).positive("Quantidade deve ser maior que zero");
+const movementDate = z.iso.date({ error: "Data deve estar no formato AAAA-MM-DD" });
+const movementReason = z.string({ error: "Informe a justificativa" }).trim().min(1, "Informe a justificativa").max(255);
+const lotId = z.uuid({ error: "Lote inválido" });
+
 export const createSupplyEntrySchema = z.object({
-  quantity: z.number({ error: "Informe a quantidade" }).positive("Quantidade deve ser maior que zero"),
+  quantity: movementQuantity,
   unit_cost: z.number({ error: "Informe o custo unitário" }).min(0, "Custo unitário não pode ser negativo"),
   lot_number: z.string().trim().max(50).optional().transform((lot) => lot || undefined),
   expiry_date: z.iso.date({ error: "Validade deve estar no formato AAAA-MM-DD" }).optional(),
-  movement_date: z.iso.date({ error: "Data deve estar no formato AAAA-MM-DD" }).optional(),
+  movement_date: movementDate.optional(),
 }) satisfies z.ZodType<CreateSupplyEntryInput>;
+
+export type AdjustSupplyStockInput = {
+  lot_id: string;
+  direction: "INCREASE" | "DECREASE";
+  quantity: number;
+  reason: string;
+  movement_date?: string;
+};
+
+export const adjustSupplyStockSchema = z.object({
+  lot_id: lotId,
+  direction: z.enum(["INCREASE", "DECREASE"], { error: "Informe se o ajuste aumenta ou diminui o saldo" }),
+  quantity: movementQuantity,
+  reason: movementReason,
+  movement_date: movementDate.optional(),
+}) satisfies z.ZodType<AdjustSupplyStockInput>;
+
+export type InsufficientBalanceDetails = {
+  lot_number: string | null;
+  available: number;
+  requested: number;
+  unit: SupplyUnit;
+};
+
+export type AdjustSupplyStockFailure =
+  | { code: "NOT_FOUND" }
+  | { code: "LOT_NOT_FOUND" }
+  | { code: "SUPPLY_INACTIVE" }
+  | { code: "INSUFFICIENT_BALANCE"; details: InsufficientBalanceDetails };
+
+export type RecordSupplyLossInput = {
+  lot_id: string;
+  quantity: number;
+  reason: string;
+  movement_date?: string;
+};
+
+export const recordSupplyLossSchema = z.object({
+  lot_id: lotId,
+  quantity: movementQuantity,
+  reason: movementReason,
+  movement_date: movementDate.optional(),
+}) satisfies z.ZodType<RecordSupplyLossInput>;
+
+export type RecordSupplyLossFailure =
+  | { code: "NOT_FOUND" }
+  | { code: "LOT_NOT_FOUND" }
+  | { code: "INSUFFICIENT_BALANCE"; details: InsufficientBalanceDetails };
+
+export function insufficientBalanceMessage(details: InsufficientBalanceDetails): string {
+  return `Saldo insuficiente no lote ${details.lot_number ?? "sem número"}: disponível ${details.available.toLocaleString("pt-BR")} ${details.unit}`;
+}
+
+export type SupplyMovementFilters = {
+  type?: StockMovementType;
+  from?: string;
+  to?: string;
+  page: number;
+};
+
+export const supplyMovementFiltersSchema = z
+  .object({
+    tipo: z.enum(stockMovementTypeEnum.enumValues, { error: "Tipo de movimentação inválido" }).optional(),
+    de: z.iso.date({ error: "Data inicial deve estar no formato AAAA-MM-DD" }).optional(),
+    ate: z.iso.date({ error: "Data final deve estar no formato AAAA-MM-DD" }).optional(),
+    pagina: z.coerce.number({ error: "Página inválida" }).int("Página inválida").min(1, "Página inválida").default(1),
+  })
+  .transform((p) => ({ type: p.tipo, from: p.de, to: p.ate, page: p.pagina })) satisfies z.ZodType<SupplyMovementFilters>;
+
+export type SupplyMovement = {
+  id: string;
+  type: StockMovementType;
+  quantity: number;
+  resulting_balance: number;
+  unit_cost: number;
+  movement_date: string;
+  created_at: Date;
+  lot_number: string | null;
+  user_name: string;
+  reason: string | null;
+  harvest_id: string | null;
+  field_activity_id: string | null;
+};
+
+export type SupplyMovementPage = {
+  items: SupplyMovement[];
+  total: number;
+  page: number;
+  page_size: number;
+};
 
 export function newAverageCost(balance: number, averageCost: number, quantity: number, unitCost: number): number {
   return (balance * averageCost + quantity * unitCost) / (balance + quantity);
