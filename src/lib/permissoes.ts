@@ -1,7 +1,10 @@
 // O que cada perfil vê e faz nas telas de Frota, Ordens de Serviço e Contratos.
 // Só controla a interface: a API é quem protege de verdade.
 
-import { PERFIL_ATUAL, type Perfil } from "@/components/menus";
+"use client";
+
+import { useProfile } from "@/components/ProfileProvider";
+import type { Perfil } from "@/components/menus";
 
 export function permissoesDo(perfil: Perfil) {
   const admin = perfil === "administrador";
@@ -19,5 +22,5 @@ export function permissoesDo(perfil: Perfil) {
 }
 
 export function usePermissoes() {
-  return permissoesDo(PERFIL_ATUAL);
+  return permissoesDo(useProfile());
 }
