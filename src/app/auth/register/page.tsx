@@ -2,37 +2,57 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import * as api from "@/lib/api";
 
 import AgButton from "@/components/AgButton";
-import { redirect } from "next/navigation";
-import { UserRole } from "@/modules/users/user.entity";
 
 export default function Register() {
+  const router = useRouter();
   const [farmName, setFarmName] = useState<string>("");
   const [responsibleName, setResponsibleName] = useState<string>("");
   const [email, setEmail] = useState<string>("");
   const [password, setPassword] = useState<string>("");
   const [passwordConfirmation, setPasswordConfirmation] = useState<string>("");
-  const [role, setRole] = useState<UserRole | undefined>("OPERATOR");
   const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [erroCadastro, setErroCadastro] = useState("");
+  const [enviando, setEnviando] = useState(false);
 
   async function handleSubmit(event: React.SubmitEvent) {
     event.preventDefault();
 
-    if (password !== passwordConfirmation) return;
-    if (role == undefined) return;
+    if (password !== passwordConfirmation) {
+      setErroCadastro("As senhas não coincidem.");
+      return;
+    }
 
-    const payload = await api.createUser({
-      name: responsibleName,
-      email,
-      password,
-      role,
-    });
+    setErroCadastro("");
+    setEnviando(true);
 
-    if (!payload.ok) return;
+    try {
+      const response = await api.createUser({
+        name: responsibleName,
+        email,
+        password,
+        role: "OPERATOR",
+      });
 
-    redirect("/auth/login");
+      if (response.status === 409) {
+        setErroCadastro("Este e-mail já está cadastrado. Entre na sua conta ou use outro e-mail.");
+        return;
+      }
+
+      if (!response.ok) {
+        setErroCadastro("Não foi possível concluir o cadastro. Confira os dados e tente novamente.");
+        return;
+      }
+
+      router.push("/auth/login");
+    } catch {
+      setErroCadastro("Não foi possível conectar ao servidor. Tente novamente.");
+    } finally {
+      setEnviando(false);
+    }
   }
 
   const strength = [
@@ -65,6 +85,15 @@ export default function Register() {
         </p>
 
         <form onSubmit={handleSubmit}>
+          {erroCadastro && (
+            <p
+              role="alert"
+              className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+            >
+              {erroCadastro}
+            </p>
+          )}
+
           <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2">
             <div>
               <label className={labelClass} htmlFor="responsible-name">
@@ -92,7 +121,10 @@ export default function Register() {
                 placeholder="contato@fazenda.com.br"
                 autoComplete="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setErroCadastro("");
+                }}
                 required
               />
             </div>
@@ -109,26 +141,6 @@ export default function Register() {
                 onChange={(e) => setFarmName(e.target.value)}
                 required
               />
-            </div>
-
-            <div>
-              <label className={labelClass} htmlFor="role">
-                Perfil de Acesso *
-              </label>
-              <select
-                id="role"
-                className={inputClass}
-                value={role}
-                onChange={(e) => setRole(e.target.value as UserRole)}
-                required
-              >
-                <option value="" disabled>
-                  Selecione seu cargo
-                </option>
-                <option value="ADMIN">Gerente agrícola</option>
-                <option value="OPERATOR">Operador</option>
-                <option value="FIELD_MANAGER">Técnico agrícola</option>
-              </select>
             </div>
 
             <div>
@@ -223,7 +235,9 @@ export default function Register() {
           </label>
 
           <div className="mt-5">
-            <AgButton>Finalizar Cadastro →</AgButton>
+            <AgButton disabled={enviando}>
+              {enviando ? "Cadastrando..." : "Finalizar Cadastro →"}
+            </AgButton>
           </div>
 
           <p className="my-6 text-center text-sm text-neutral-500">

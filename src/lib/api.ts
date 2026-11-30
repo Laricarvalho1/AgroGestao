@@ -1,24 +1,26 @@
 import { LoginUserDTO } from "@/modules/users/login-user.dto";
 import { RegisterUserDTO } from "@/modules/users/register-user.dto";
+import { apiRequest } from "@/lib/http";
+import type { UserRole } from "@/modules/users/user.entity";
 
 export async function createUser(user: RegisterUserDTO) {
-  const payload = await fetch("/api/auth/register", {
+  return fetch("/api/auth/register", {
     method: "POST",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       user,
     }),
   });
-  return payload;
 }
 
-export async function login(loginInput: LoginUserDTO) {
-  const payload = await fetch("/api/auth/login", {
+export async function login(loginInput: LoginUserDTO): Promise<{ role: UserRole }> {
+  const result = await apiRequest<{ user: { role: UserRole } }>("/api/auth/login", {
     method: "POST",
     body: JSON.stringify({
       user: loginInput,
     }),
   });
-  return payload;
+  return result.user;
 }
 
 export interface CloseServiceOrderPayload {

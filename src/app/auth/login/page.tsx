@@ -2,28 +2,42 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import AgButton from "@/components/AgButton";
 import * as api from "@/lib/api";
 
 export default function Login() {
-  const options = [
-    { id: "administrador", label: "Administrador" },
-    { id: "gerente", label: "Gerente Campo" },
-    { id: "operador", label: "Operador" },
-  ];
-
-  const [optionSelected, setOptionSelected] = useState("administrador");
+  const router = useRouter();
   const [acessKey, setAcessKey] = useState("");
   const [password, setPassword] = useState("");
-  const [remember, setRemember] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [erro, setErro] = useState("");
+  const [enviando, setEnviando] = useState(false);
 
   async function handleSubmit(e: React.SubmitEvent) {
     e.preventDefault();
-
-    //A posteriori usar esse payload para contexto global do usuário logado
-    const payload = await api.login({ email: acessKey, password });
-    //Aqui esta criando token mas no momento o remember é inutil
+    setErro("");
+    setEnviando(true);
+    try {
+      const user = await api.login({ email: acessKey.trim(), password });
+      const destino =
+        user.role === "ADMIN"
+          ? "/dashboard"
+          : user.role === "FIELD_MANAGER"
+            ? "/safras"
+            : "/manejo";
+      router.replace(destino);
+    } catch (error) {
+      setErro(
+        error instanceof TypeError
+          ? "Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente."
+          : error instanceof Error && error.message
+            ? error.message
+            : "Não foi possível entrar. Tente novamente.",
+      );
+    } finally {
+      setEnviando(false);
+    }
   }
 
   return (
@@ -45,44 +59,24 @@ export default function Login() {
 
       <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
         <div>
-          <label className="mb-2 block text-sm text-neutral-700">
-            Perfil Operacional
-          </label>
-
-          <div className="flex gap-1 rounded-lg bg-neutral-100 p-1">
-            {options.map((op) => (
-              <button
-                key={op.id}
-                type="button"
-                onClick={() => setOptionSelected(op.id)}
-                className={`flex-1 cursor-pointer rounded-md px-2 py-2 text-sm transition ${
-                  optionSelected === op.id
-                    ? "bg-white font-semibold text-primary shadow-sm"
-                    : "text-neutral-600 hover:bg-neutral-200"
-                }`}
-              >
-                {op.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div>
           <label
             htmlFor="access-key"
             className="mb-2 block text-sm text-neutral-700"
           >
-            E-mail ou ID de Acesso
+            E-mail
           </label>
 
           <input
             id="access-key"
-            type="text"
+            type="email"
             autoComplete="username"
             className="w-full rounded-lg border border-neutral-200 px-3 py-3 text-sm outline-none transition focus:border-primary"
             placeholder="operacoes.campo@agrogestao.com.br"
             value={acessKey}
-            onChange={(e) => setAcessKey(e.target.value)}
+            onChange={(e) => {
+              setAcessKey(e.target.value);
+              setErro("");
+            }}
             required
           />
         </div>
@@ -103,7 +97,10 @@ export default function Login() {
               className="min-w-0 flex-1 rounded-lg px-3 py-3 text-sm outline-none"
               placeholder="Sua senha"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setErro("");
+              }}
               required
             />
 
@@ -117,26 +114,25 @@ export default function Login() {
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-3">
-          <label className="flex cursor-pointer items-center gap-2 text-sm text-neutral-700">
-            <input
-              type="checkbox"
-              checked={remember}
-              onChange={(e) => setRemember(e.target.checked)}
-              className="accent-primary"
-            />
-            Lembrar-me
-          </label>
-
-          <Link
-            href="/auth/forgot-password"
-            className="text-sm text-orange-700 hover:text-orange-600"
+        <div className="flex justify-end">
+          <button
+            type="button"
+            className="cursor-pointer text-sm text-orange-700 hover:text-orange-600"
+            onClick={() => setErro("A recuperação de senha ainda não está disponível. Contate o administrador.")}
           >
             Esqueceu a senha?
-          </Link>
+          </button>
         </div>
 
-        <AgButton>Entrar no Sistema →</AgButton>
+        {erro && (
+          <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+            {erro}
+          </p>
+        )}
+
+        <AgButton disabled={enviando}>
+          {enviando ? "Entrando..." : "Entrar no Sistema →"}
+        </AgButton>
 
         <div className="flex items-center gap-3">
           <hr className="flex-1 border-neutral-200" />
@@ -148,6 +144,7 @@ export default function Login() {
           <button
             type="button"
             className="rounded-lg border border-neutral-200 px-2 py-3 text-sm text-neutral-700 transition hover:bg-neutral-50"
+            onClick={() => setErro("O acesso por SSO ainda não está disponível.")}
           >
             SSO Corporativo
           </button>
@@ -155,6 +152,7 @@ export default function Login() {
           <button
             type="button"
             className="rounded-lg border border-neutral-200 px-2 py-3 text-sm text-neutral-700 transition hover:bg-neutral-50"
+            onClick={() => setErro("O acesso por chave de token ainda não está disponível.")}
           >
             Chave de Token
           </button>

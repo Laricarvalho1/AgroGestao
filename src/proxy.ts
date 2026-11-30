@@ -1,7 +1,6 @@
 import jwt from "jsonwebtoken";
 import { NextRequest, NextResponse } from "next/server";
-
-const secret = process.env.JWT_SECRET!;
+import { getJwtSecret } from "@/lib/auth";
 
 const publicRoutes = ["/", "/auth/register", "/auth/login"];
 
@@ -16,11 +15,12 @@ export async function proxy(req: NextRequest): Promise<NextResponse> {
   const authToken = req.cookies.get("auth-token")?.value;
   if (!authToken) return new NextResponse(null, { status: 401 });
 
-  jwt.verify(authToken, secret, (_, decoded) => {
-    if (!decoded) {
-      return new NextResponse(null, { status: 401 });
-    }
-  })!;
+  const secret = getJwtSecret();
+  try {
+    jwt.verify(authToken, secret);
+  } catch {
+    return new NextResponse(null, { status: 401 });
+  }
 
   return NextResponse.next();
 }

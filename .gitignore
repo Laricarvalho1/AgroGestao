@@ -1,6 +1,5 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
-
 /node_modules
+package-lock.json
 bun.lock
 
 /.next/
@@ -12,3 +11,5 @@ bun.lock
 
 *.tsbuildinfo
 next-env.d.ts
+
+package-lock.json

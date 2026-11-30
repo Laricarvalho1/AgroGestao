@@ -7,7 +7,7 @@ import { NextRequest, NextResponse } from "next/server";
 export async function GET(req: NextRequest): Promise<NextResponse> {
   const auth = await getAuth();
   if (!auth) return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
-  if (!hasRole(auth.role, "ADMIN", "FIELD_MANAGER")) return NextResponse.json({ error: "Acesso negado"}, { status: 403 });
+  if (!hasRole(auth.role, "ADMIN", "FIELD_MANAGER", "OPERATOR")) return NextResponse.json({ error: "Acesso negado"}, { status: 403 });
 
   const searchParams = Object.fromEntries(req.nextUrl.searchParams);
   

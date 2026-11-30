@@ -1,6 +1,6 @@
 import { db } from "@/db/db";
 import * as schema from "@/db/schema";
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import { DREQueryDTO } from "./dre.dto";
 
 export interface DRECategorySummary {
@@ -35,9 +35,11 @@ export async function generateOperationalDRE(filters: DREQueryDTO) {
     if (filters.harvest_id && entry.harvest_id !== filters.harvest_id) {
       return false;
     }
-    if (filters.start_date && entry.entry_date < filters.start_date) {
-      return false;
-    }
+    if (filters.start_date) {
+  const startOfDay = new Date(filters.start_date);
+  startOfDay.setUTCHours(0, 0, 0, 0);
+  if (entry.entry_date < startOfDay) return false;
+}
     if (filters.end_date) {
       const endOfDay = new Date(filters.end_date);
       endOfDay.setUTCHours(23, 59, 59, 999);
@@ -58,11 +60,11 @@ export async function generateOperationalDRE(filters: DREQueryDTO) {
     (acc, item) => acc + Number(item.amount),
     0
   );
-  const netProfit = totalIncome - totalExpense; // rf-046
+  const netProfit = totalIncome - totalExpense; 
   const profitMargin =
     totalIncome > 0 ? Number(((netProfit / totalIncome) * 100).toFixed(2)) : 0;
 
-  //4) agrupa despesas por categoria com lista individual para Drill-Down (RN02)
+  //4) agrupa despesas por categoria com lista individual para Drill-Down
   const categoryMap = new Map<string, DRECategorySummary>();
 
   for (const item of expenseEntries) {
@@ -118,6 +120,37 @@ export async function generateOperationalDRE(filters: DREQueryDTO) {
   const profitPerHectare =
     totalHectares > 0 ? Number((netProfit / totalHectares).toFixed(2)) : 0;
 
+    // 6) distribuição de hectares por talhão para o gráfico do DRE
+  let plotsDistribution: { id: string; name: string; area_hectares: number }[] = [];
+  try {
+    const plotsResult = filters.property_id
+      ? await db.execute(
+          sql`SELECT id, name, area_hectares FROM plots WHERE property_id = ${filters.property_id} ORDER BY area_hectares DESC`
+        )
+      : await db.execute(
+          sql`SELECT id, name, area_hectares FROM plots ORDER BY area_hectares DESC`
+        );
+
+    plotsDistribution = (plotsResult.rows ?? []).map((row) => {
+      const r = row as { id: string; name?: string; area_hectares?: string | number };
+      return {
+        id: String(r.id),
+        name: r.name ?? `Talhão ${String(r.id).slice(0, 6)}`,
+        area_hectares: Number(r.area_hectares ?? 0),
+      };
+    });
+  } catch {
+    plotsDistribution = [];
+  }
+
+  // Fallback para propriedades caso ainda não existam talhões cadastrados
+  if (plotsDistribution.length === 0) {
+    plotsDistribution = properties.map((p) => ({
+      id: p.id,
+      name: p.name,
+      area_hectares: Number(p.total_area_hectares),
+    }));
+  }
   return {
     summary: {
       total_income: totalIncome,
@@ -128,6 +161,7 @@ export async function generateOperationalDRE(filters: DREQueryDTO) {
       cost_per_hectare: costPerHectare,
       profit_per_hectare: profitPerHectare,
       total_records: filteredEntries.length,
+      plots_distribution: plotsDistribution,
     },
     expenses_by_category: expensesByCategory,
     income_entries: incomeEntries.map((item) => ({

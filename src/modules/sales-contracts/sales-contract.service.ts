@@ -29,24 +29,19 @@ export class SalesContractService{
         start_date?: string,
         end_date?: string}) {
 
-        // passa os filtros para o repository buscar somente os contracts que correspondem
-        const contracts = await this.salesContractRepository.getWithFilters(filtros);
+            const contracts = await this.salesContractRepository.getWithFilters(filtros);
 
-        return contracts;
+            return contracts;
     }
 
     async cancelContract(id: string, reason: string) {
 
-        const salesContract = await this.getById(id);
+        return await this.salesContractRepository.cancelContract(id, reason);
 
-        // impede cancel contratos confirmados sem antes verificar a parte financeira
-        if (salesContract.getStatus() === "CONFIRMED") {
-            throw new Error("O cancelamento de contratos confirmados depende da verificação financeira.");
-        }
+    }
+    async registerIncomeForContract(id: string) {  
 
-        salesContract.cancelContract(reason);
-
-        return await this.salesContractRepository.cancelContract(salesContract);
+        return await this.salesContractRepository.registerIncomeForContract(id);
     }
 
     async save(dados : {
@@ -73,7 +68,6 @@ export class SalesContractService{
             dados.tax_id ?? null,
             dados.contact ?? null)
 
-        // busca os dados da safra vinculada ao contrato para fazer as verificações
         const safra = await this.salesContractRepository.getHarvestData(salesContract.getHarvestId());
 
         if (!safra) {
@@ -84,8 +78,10 @@ export class SalesContractService{
             throw new Error("Propriedade não encontrada.");
         }
 
-        // Verifica se a situação da safra permite a venda
-        // deixa o status em maiusculo e sem acento para facilitar as comparações
+        if (safra.property_id !== salesContract.getPropertyId()) {
+            throw new Error("A safra não pertence à propriedade informada.");
+        }
+
         const statusSafra = safra.status.trim().toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
         if (["CANCELADA", "CANCELED", "CANCELLED"].includes(statusSafra)) {
@@ -94,6 +90,12 @@ export class SalesContractService{
 
         if (["CONCLUIDA", "ARQUIVADA", "COMPLETED", "ARCHIVED"].includes(statusSafra)) {
             throw new Error("A safra está encerrada e bloqueada para operações financeiras.");
+        }
+
+        const unidadesRegistradas = await this.salesContractRepository.getHarvestUnits(salesContract.getHarvestId());
+
+        if (unidadesRegistradas.some(unit => unit !== salesContract.getUnit().trim().toLowerCase())) {
+            throw new Error("Unidades de medida incompatíveis.");
         }
 
         return this.salesContractRepository.save(salesContract);
@@ -117,16 +119,13 @@ export class SalesContractService{
 
         const salesContract = await this.getById(dados.id);
 
-        // não deixa alterar um contrato que já foi confirmado ou cancelado
         if (salesContract.getStatus() !== "PENDING") {
             throw new Error("Não é possível atualizar um contrato confirmado ou cancelado.");
         }
 
-        // se algum desses campos não foi informado, usa o valor que já estava no contrato
         const harvest_id = dados.harvest_id ?? salesContract.getHarvestId();
         const property_id = dados.property_id ?? salesContract.getPropertyId();
 
-        // verifica novamente os dados da safra antes de atualizar o contrato
         const safra = await this.salesContractRepository.getHarvestData(harvest_id);
 
         if (!safra) {
@@ -137,9 +136,11 @@ export class SalesContractService{
             throw new Error("Propriedade não encontrada.");
         }
 
-        const statusSafra = safra.status.trim().toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        if (safra.property_id !== property_id) {
+            throw new Error("A safra não pertence à propriedade informada.");
+        }
 
-        // Ajustar os valores conforme os status reais da Dupla 1
+        const statusSafra = safra.status.trim().toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
         if (["CANCELADA", "CANCELED", "CANCELLED"].includes(statusSafra)) {
             throw new Error("Não é permitido vender produção de uma safra cancelada.");
         }
@@ -148,8 +149,15 @@ export class SalesContractService{
             throw new Error("A safra está bloqueada para operações financeiras.");
         }
 
-        // só altera os dados do objeto depois que todas as verificações passaram
         salesContract.updateData(dados);
+
+        const unidadesRegistradas = await this.salesContractRepository.getHarvestUnits(
+            salesContract.getHarvestId()
+        );
+
+        if (unidadesRegistradas.some(unit => unit !== salesContract.getUnit().trim().toLowerCase())) {
+            throw new Error("Unidades de medida incompatíveis.");
+        }
 
         return await this.salesContractRepository.update(salesContract);
     }
@@ -158,7 +166,6 @@ export class SalesContractService{
 
         const salesContract = await this.getById(id);
 
-        // impede excluir contratos que já foram confirmados ou cancelados
         if (salesContract.getStatus() !== "PENDING") {
             throw new Error("Não é possível excluir um contrato confirmado ou cancelado.");
         }
@@ -168,6 +175,11 @@ export class SalesContractService{
         if (!excluido) {
             throw new Error("Contrato não encontrado ou não está pendente.");
         }
-}
+    }
+    
+    async confirmContract(id: string) {
+
+        return await this.salesContractRepository.confirmContract(id);
+    }
     
 }

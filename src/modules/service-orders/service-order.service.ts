@@ -49,7 +49,6 @@ export class ServiceOrderService {
             throw new Error("Horímetro inválido.");
         }
 
-        // o repository verifica o equipamento e salva a OS com seus efeitos na máquina
         return await this.serviceOrderRepository.save(dados);
     }
 

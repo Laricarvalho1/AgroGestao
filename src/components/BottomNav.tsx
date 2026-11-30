@@ -1,4 +1,4 @@
-// Barra inferior do celular
+// Barra de menu inferior do celular
 
 "use client";
 
@@ -6,15 +6,17 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { MdClose, MdMenu } from "react-icons/md";
-import { MENUS, PERFIL_ATUAL, estaAtivo } from "./menus";
+import { useProfile } from "@/components/ProfileProvider";
+import LogoutButton from "@/components/LogoutButton";
+import { MENUS, estaAtivo } from "./menus";
 
 export default function BottomNav() {
   const caminhoAtual = usePathname();
   const [maisAberto, setMaisAberto] = useState(false);
-  const itens = MENUS[PERFIL_ATUAL];
+  const itens = MENUS[useProfile()];
 
-  // Até 4 itens cabem na barra. Se tiver mais, mostra 3 + o botão "Mais".
-  const temMais = itens.length > 4;
+  // Mantém três itens na barra e deixa os demais no menu "Mais".
+  const temMais = itens.length > 3;
   const itensNaBarra = temMais ? itens.slice(0, 3) : itens;
   const itensNoMais = temMais ? itens.slice(3) : [];
 
@@ -80,6 +82,9 @@ export default function BottomNav() {
                 </Link>
               );
             })}
+            <div className="mt-3 border-t border-neutral-200 pt-3">
+              <LogoutButton className="flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-3 text-base text-red-600 transition-colors hover:bg-red-100" />
+            </div>
           </div>
         </div>
       )}

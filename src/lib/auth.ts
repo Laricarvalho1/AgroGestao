@@ -9,32 +9,52 @@ export interface AuthPayload {
   role: UserRole;
 }
 
-export async function requireAdmin(): Promise<AuthPayload | null> {
-  const cookieStore = await cookies();
-  const token = cookieStore.get("auth-token")?.value;
-  if (!token) return null;
-
-  try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET!) as AuthPayload;
-    if (decoded.role !== "ADMIN") return null;
-    return decoded;
-  } catch {
-    return null;
-  }
+export function getJwtSecret(): string {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) throw new Error("JWT_SECRET não configurada");
+  return secret;
 }
 
+function isAuthPayload(value: string | jwt.JwtPayload): value is jwt.JwtPayload & AuthPayload {
+  if (typeof value !== "object" || value === null) return false;
+  return (
+    typeof value.id === "string" &&
+    typeof value.name === "string" &&
+    typeof value.email === "string" &&
+    (value.role === "ADMIN" ||
+      value.role === "FIELD_MANAGER" ||
+      value.role === "OPERATOR")
+  );
+}
 
 export async function getAuth(): Promise<AuthPayload | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get("auth-token")?.value;
   if (!token) return null;
+  const secret = getJwtSecret();
+
   try {
-    return jwt.verify(token, process.env.JWT_SECRET!) as AuthPayload;
+    const decoded = jwt.verify(token, secret);
+    if (!isAuthPayload(decoded)) return null;
+    return {
+      id: decoded.id,
+      name: decoded.name,
+      email: decoded.email,
+      role: decoded.role,
+    };
   } catch {
-    return null
+    return null;
   }
 }
 
-export function hasRole(role: UserRole, ...allowedRoles: [UserRole, ...UserRole[]]): boolean {
-  return allowedRoles.includes(role)
+export async function requireAdmin(): Promise<AuthPayload | null> {
+  const auth = await getAuth();
+  return auth?.role === "ADMIN" ? auth : null;
+}
+
+export function hasRole(
+  role: UserRole,
+  ...allowedRoles: [UserRole, ...UserRole[]]
+): boolean {
+  return allowedRoles.includes(role);
 }
