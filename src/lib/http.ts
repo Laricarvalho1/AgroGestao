@@ -76,3 +76,16 @@ export async function requisitar<T = unknown>(url: string, opcoes: Opcoes = {}):
 export function mensagemDoErro(erro: unknown): string {
   return erro instanceof Error && erro.message ? erro.message : "Ocorreu um erro inesperado.";
 }
+
+export async function apiRequest<T = unknown>(
+  url: string,
+  opcoes: {
+    method?: "GET" | "POST" | "PATCH" | "DELETE";
+    body?: string;
+  } = {}
+): Promise<T> {
+  return requisitar<T>(url, {
+    metodo: opcoes.method,
+    corpo: opcoes.body ? JSON.parse(opcoes.body) : undefined,
+  });
+}
