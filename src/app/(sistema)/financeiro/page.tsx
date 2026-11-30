@@ -15,6 +15,8 @@ export default function FinanceiroPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [properties, setProperties] = useState<PropertyOption[]>([]);
+  const [harvests, setHarvests] = useState<HarvestOption[]>([]);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [propertyId, setPropertyId] = useState("");
@@ -25,6 +27,17 @@ export default function FinanceiroPage() {
   const [entryDate, setEntryDate] = useState(
     new Date().toISOString().split("T")[0],
   );
+
+  interface PropertyOption {
+  id: string;
+  name: string;
+}
+
+interface HarvestOption {
+  id: string;
+  start_date: string;
+  status: string;
+}
 
   async function loadEntries() {
     setLoading(true);
@@ -38,10 +51,30 @@ export default function FinanceiroPage() {
     }
   }
 
-  useEffect(() => {
+ useEffect(() => {
     loadEntries();
-  }, []);
 
+    async function loadOptions() {
+      try {
+        const [propRes, harvRes] = await Promise.all([
+          fetch("/api/properties"),
+          fetch("/api/harvests"),
+        ]);
+        if (propRes.ok) {
+          const propData = await propRes.json();
+          setProperties(propData);
+        }
+        if (harvRes.ok) {
+          const harvData = await harvRes.json();
+          setHarvests(harvData);
+        }
+      } catch {
+        //mantém listas vazias caso falhe
+      }
+    }
+
+    loadOptions();
+  }, []);
   function resetForm() {
     setEditingId(null);
     setPropertyId("");
@@ -228,29 +261,42 @@ export default function FinanceiroPage() {
 
             <div>
               <label className="mb-1 block text-sm font-medium text-gray-700">
-                ID da Propriedade <span className="text-red-600">*</span>
+                Propriedade <span className="text-red-600">*</span>
               </label>
-              <input
-                type="text"
+              <select
                 required
                 value={propertyId}
                 onChange={(e) => setPropertyId(e.target.value)}
-                placeholder="UUID da propriedade"
-                className="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm focus:border-primary focus:outline-none"
-              />
+                className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-sm focus:border-primary focus:outline-none"
+              >
+                <option value="" disabled>
+                  Selecione a propriedade...
+                </option>
+                {properties.map((prop) => (
+                  <option key={prop.id} value={prop.id}>
+                    {prop.name}
+                  </option>
+                ))}
+              </select>
             </div>
 
-            <div>
+           <div>
               <label className="mb-1 block text-sm font-medium text-gray-700">
-                ID da Safra (opcional)
+                Safra (opcional)
               </label>
-              <input
-                type="text"
+              <select
                 value={harvestId}
                 onChange={(e) => setHarvestId(e.target.value)}
-                placeholder="UUID da safra"
-                className="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm focus:border-primary focus:outline-none"
-              />
+                className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-sm focus:border-primary focus:outline-none"
+              >
+                <option value="">Rateio Geral (sem safra específica)</option>
+                {harvests.map((h) => (
+                  <option key={h.id} value={h.id}>
+                    Safra {h.id.slice(0, 8)} — Início:{" "}
+                    {formatDateBR(h.start_date)}
+                  </option>
+                ))}
+              </select>
             </div>
 
             {error && (
