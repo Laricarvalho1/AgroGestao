@@ -2,7 +2,7 @@ import { SalesContract } from "./sales-contract.entity";
 import { db } from "@/db/db";
 import { salesContractsTable } from "@/db/schema";
 import { eq ,and, isNull} from "drizzle-orm";
-import { harvestsTable, propertiesTable, harvestRecordsTable, financialEntriesTable } from "@/db/schema";
+import { harvestsTable, propertiesTable, harvestRecordsTable, financialEntriesTable,  plotsTable, } from "@/db/schema";
 
 
 
@@ -126,18 +126,20 @@ export class SalesContractRepository{
 
         async getHarvestData(harvest_id: string) {
 
-                const [safra] = await db.select({ status: harvestsTable.status })
-                        .from(harvestsTable)
-                        .where(eq(harvestsTable.id, harvest_id))
-                        .limit(1);
+                const [safra] = await db.select({status: harvestsTable.status, property_id: plotsTable.property_id}).from(harvestsTable)
+                .innerJoin(
+                        plotsTable,
+                        eq(harvestsTable.plot_id, plotsTable.id)
+                )
+                .where(eq(harvestsTable.id, harvest_id)).limit(1);
+
                 return safra ?? null;
         }
 
         async getProperty(property_id: string) {
-                const [propriedade] = await db.select({ id: propertiesTable.id })
-                        .from(propertiesTable)
-                        .where(eq(propertiesTable.id, property_id))
-                        .limit(1);
+                const [propriedade] = await db.select({ id: propertiesTable.id }).from(propertiesTable)
+                        .where(eq(propertiesTable.id, property_id)).limit(1);
+
                 return propriedade !== undefined;
         }
 
@@ -270,6 +272,13 @@ export class SalesContractRepository{
 
                         if (!safra) {
                                 throw new Error("Safra não encontrada.");
+                        }
+
+                        const [talhao] = await tx.select({property_id: plotsTable.property_id}).from(plotsTable)
+                                .where(eq(plotsTable.id, safra.plot_id)).limit(1);
+
+                                if (!talhao || talhao.property_id !== contrato.getPropertyId()) {
+                                throw new Error("A safra não pertence à propriedade informada.");
                         }
 
                         const statusSafra = safra.status.trim().toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");

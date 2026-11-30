@@ -241,7 +241,8 @@ export class SalesContractController {
 
                 if ([
                     "Safra não encontrada.",
-                    "Unidades de medida incompatíveis."
+                    "Unidades de medida incompatíveis.",
+                    "A safra não pertence à propriedade informada."
                 ].includes(erro.message)) {
                     return NextResponse.json({ erro: erro.message }, { status: 400 });
                 }

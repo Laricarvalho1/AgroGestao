@@ -78,6 +78,10 @@ export class SalesContractService{
             throw new Error("Propriedade não encontrada.");
         }
 
+        if (safra.property_id !== salesContract.getPropertyId()) {
+            throw new Error("A safra não pertence à propriedade informada.");
+        }
+
         const statusSafra = safra.status.trim().toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
         if (["CANCELADA", "CANCELED", "CANCELLED"].includes(statusSafra)) {
@@ -130,6 +134,10 @@ export class SalesContractService{
 
         if (!await this.salesContractRepository.getProperty(property_id)) {
             throw new Error("Propriedade não encontrada.");
+        }
+
+        if (safra.property_id !== property_id) {
+            throw new Error("A safra não pertence à propriedade informada.");
         }
 
         const statusSafra = safra.status.trim().toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
