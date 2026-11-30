@@ -362,11 +362,11 @@ export default function Manejo() {
                 <header className="pb-1">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="min-w-0 flex-1">
-                            <p className="mb-2 text-xs text-[#667362]">Operação de Campo <span className="mx-1">›</span> Gestão de Insumos <span className="mx-1">›</span> <strong className="text-primary">Manejo &amp; Aplicação (UC05 / UC06)</strong></p>
+                            <p className="mb-2 text-xs text-[#667362]">Operação de Campo <span className="mx-1">›</span> Gestão de Insumos <span className="mx-1">›</span> <strong className="text-primary">Manejo &amp; Aplicação</strong></p>
                             <h1 className="text-2xl font-bold tracking-tight text-[#171917] sm:text-3xl">Apontamento de Manejo e Aplicação de Insumos</h1>
                             <p className="mt-1 text-sm leading-relaxed text-[#536052]">Controle de registros, alocação de maquinário e baixa de insumos no estoque.</p>
                         </div>
-                        <span className="self-center inline-flex max-w-full items-center gap-2 rounded-lg border border-[#bdc7b9] bg-[#efeeeb] px-3 py-2 text-xs font-semibold"><FiCheckCircle className="shrink-0 text-primary" /> Protocolo: RF-013 / RF-021</span>
+                        <span className="self-center inline-flex max-w-full items-center gap-2 rounded-lg border border-[#bdc7b9] bg-[#efeeeb] px-3 py-2 text-xs font-semibold"><FiCheckCircle className="shrink-0 text-primary" /> Registro de manejo</span>
                     </div>
                 </header>
 
@@ -383,7 +383,7 @@ export default function Manejo() {
                             </span>
                             <div className="flex-1 text-red-900">
                                 <span className="rounded-full bg-red-700 px-2 py-1 text-[10px] font-bold text-white">
-                                    RF-021: SAFRA ENCERRADA
+                                    SAFRA ENCERRADA
                                 </span>
                                 <h2 className="mt-2 text-sm font-bold">Safra encerrada</h2>
                                 <p className="mt-1.5 text-sm leading-relaxed">
@@ -400,7 +400,7 @@ export default function Manejo() {
                             </span>
                             <div className="flex-1 text-red-900">
                                 <span className="rounded-full bg-red-700 px-2 py-1 text-[10px] font-bold text-white">
-                                    RF-029: HORÍMETRO INVÁLIDO
+                                    HORÍMETRO INVÁLIDO
                                 </span>
                                 <h2 className="mt-2 text-sm font-bold">Leitura inválida</h2>
                                 <p className="mt-1.5 text-sm leading-relaxed">
@@ -417,7 +417,7 @@ export default function Manejo() {
                             </span>
                             <div className="flex-1 text-orange-950">
                                 <span className="rounded-full bg-orange-800 px-2 py-1 text-[10px] font-bold text-white">
-                                    RF-014: QUANTIDADE INVÁLIDA
+                                    QUANTIDADE INVÁLIDA
                                 </span>
                                 <h2 className="mt-2 text-sm font-bold">Quantidade inválida</h2>
                                 <p className="mt-1.5 text-sm leading-relaxed">
@@ -434,7 +434,7 @@ export default function Manejo() {
                             </span>
                             <div className="flex-1 text-orange-950">
                                 <span className="rounded-full bg-orange-800 px-2 py-1 text-[10px] font-bold text-white">
-                                    FE01 / RF-017: ESTOQUE CRÍTICO
+                                    ESTOQUE CRÍTICO
                                 </span>
                                 <h2 className="mt-2 text-sm font-bold">Saldo insuficiente no almoxarifado</h2>
                                 <p className="mt-1.5 text-sm leading-relaxed">
@@ -451,7 +451,7 @@ export default function Manejo() {
                             </span>
                             <div className="flex-1 text-red-900">
                                 <span className="rounded-full bg-red-700 px-2 py-1 text-[10px] font-bold text-white">
-                                    RN02 / RF-020: LOTE VENCIDO
+                                    LOTE VENCIDO
                                 </span>
                                 <h2 className="mt-2 text-sm font-bold">Lote vencido — aplicação bloqueada</h2>
                                 <p className="mt-1.5 text-sm leading-relaxed">
@@ -486,7 +486,7 @@ export default function Manejo() {
                         <section className="rounded-xl border border-[#bdc7b9] bg-white p-4 shadow-sm sm:p-5">
                             <div className="mb-4 flex items-start gap-3 border-b border-[#dce4da] pb-3">
                                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-green-100 font-bold text-primary">1</span>
-                                <div className="flex-1"><h2 className="font-bold">Seleção de Safra e Talhão Ativo (RF-013)</h2><p className="mt-1 text-xs text-[#667362]">Identificação do talhão, cultura e ciclo produtivo.</p></div><span className="hidden shrink-0 rounded-full bg-green-100 px-2.5 py-1 text-xs font-semibold text-primary sm:inline">Obrigatório</span>
+                                <div className="flex-1"><h2 className="font-bold">Seleção de Safra e Talhão Ativo</h2><p className="mt-1 text-xs text-[#667362]">Identificação do talhão, cultura e ciclo produtivo.</p></div><span className="hidden shrink-0 rounded-full bg-green-100 px-2.5 py-1 text-xs font-semibold text-primary sm:inline">Obrigatório</span>
                             </div>
                             <div className="grid gap-4 sm:grid-cols-2">
                                 <label className="flex flex-col gap-1.5 text-sm font-semibold sm:col-span-2">Safra vigente *
@@ -525,7 +525,7 @@ export default function Manejo() {
                         <section className="rounded-xl border border-[#bdc7b9] bg-white p-4 shadow-sm sm:p-5">
                             <div className="mb-4 flex items-start gap-3 border-b border-[#dce4da] pb-3">
                                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-green-100 font-bold text-primary">2</span>
-                                <div className="flex-1"><h2 className="font-bold">Insumo a Aplicar e Rastreabilidade (RF-014)</h2><p className="mt-1 text-xs text-[#667362]">Estoque, almoxarifado e bloqueio de validade.</p></div>
+                                <div className="flex-1"><h2 className="font-bold">Insumo a Aplicar e Rastreabilidade</h2><p className="mt-1 text-xs text-[#667362]">Estoque, almoxarifado e bloqueio de validade.</p></div>
                                 <span className="hidden shrink-0 items-center gap-1 rounded-full bg-[#efeeeb] px-2.5 py-1 text-[10px] font-semibold text-[#536052] sm:flex"><FiPackage /> Almoxarifado</span>
                             </div>
                             <div className="grid gap-4 sm:grid-cols-2">
@@ -568,7 +568,7 @@ export default function Manejo() {
                         <section className="rounded-xl border border-[#bdc7b9] bg-white p-4 shadow-sm sm:p-5">
                             <div className="mb-4 flex items-start gap-3 border-b border-[#dce4da] pb-3">
                                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-green-100 font-bold text-primary">3</span>
-                                <div className="flex-1"><h2 className="font-bold">Quantidade Consumida (RF-014)</h2><p className="mt-1 text-xs text-[#667362]">Registro da quantidade total utilizada.</p></div><span className="hidden shrink-0 rounded bg-[#efeeeb] px-2 py-1 text-[10px] font-semibold text-primary sm:inline">Consulta de saldo</span>
+                                <div className="flex-1"><h2 className="font-bold">Quantidade Consumida</h2><p className="mt-1 text-xs text-[#667362]">Registro da quantidade total utilizada.</p></div><span className="hidden shrink-0 rounded bg-[#efeeeb] px-2 py-1 text-[10px] font-semibold text-primary sm:inline">Consulta de saldo</span>
                             </div>
                             <div className="grid gap-4 sm:grid-cols-3">
                                 <label className="flex flex-col gap-1.5 text-sm font-semibold">Quantidade total consumida *
@@ -583,7 +583,7 @@ export default function Manejo() {
                         <section className="rounded-xl border border-[#bdc7b9] border-t-4 border-t-primary bg-white p-4 shadow-sm sm:p-5">
                             <div className="mb-4 flex items-start gap-3 border-b border-[#dce4da] pb-3">
                                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-green-100 font-bold text-primary">4</span>
-                                <div className="flex-1"><h2 className="font-bold">Data da Aplicação e Equipamento Utilizado (RF-015)</h2><p className="mt-1 text-xs text-[#667362]">Alocação de maquinário, data e leitura de horímetro.</p></div><span className="hidden rounded-full bg-green-100 px-2.5 py-1 text-xs font-semibold text-primary sm:inline">RF-028/029</span>
+                                <div className="flex-1"><h2 className="font-bold">Data da Aplicação e Equipamento Utilizado</h2><p className="mt-1 text-xs text-[#667362]">Alocação de maquinário, data e leitura de horímetro.</p></div><span className="hidden rounded-full bg-green-100 px-2.5 py-1 text-xs font-semibold text-primary sm:inline">Horímetro obrigatório</span>
                             </div>
                             <div className="grid gap-4 sm:grid-cols-2">
                                 <label className="flex flex-col gap-1.5 text-sm font-semibold"><span className="flex items-center gap-2"><FiCalendar /> Data de execução *</span>
@@ -602,7 +602,7 @@ export default function Manejo() {
                             </div>
                             <div className="my-4 grid grid-cols-2 gap-3 rounded-lg border border-[#dce4da] bg-[#f4f5f3] p-3">
                                 <div><p className="text-xs text-[#667362]">Último registro</p><p className="mt-1 text-xl font-bold"><span className="text-sm font-normal">{equipamentoSelecionado?.horimetro ?? "—"} h</span></p></div>
-                                <div className="border-l border-[#bdc7b9] pl-3"><p className="text-xs text-[#667362]">Regra RF-029</p><p className="mt-1 flex items-center gap-1 text-sm font-semibold text-primary"><FiCheckCircle className="shrink-0" /> Não decrescente</p></div>
+                                <div className="border-l border-[#bdc7b9] pl-3"><p className="text-xs text-[#667362]">Regra do horímetro</p><p className="mt-1 flex items-center gap-1 text-sm font-semibold text-primary"><FiCheckCircle className="shrink-0" /> Não decrescente</p></div>
                             </div>
                             <label className="flex flex-col gap-1.5 text-sm font-semibold">Horímetro atual *
                                 <div className="relative"><input name="horimetro" value={manejo.horimetro} onChange={x => setManejo({ ...manejo, horimetro: x.target.value })} type="number" min="0" step="any" required placeholder="Ex.: 1429,2" className={`${campo} pr-10 text-lg font-bold`} /><span className="absolute right-4 top-1/2 -translate-y-1/2 text-[#667362]">h</span></div>
@@ -638,7 +638,7 @@ export default function Manejo() {
                                 />
 
                                 <CardValidacao
-                                    titulo="Validade do Lote (RN02)"
+                                    titulo="Validade do Lote"
                                     status={
                                         !loteSelecionado || manejo.data === ""
                                             ? "pendente"
@@ -656,7 +656,7 @@ export default function Manejo() {
                                 />
 
                                 <CardValidacao
-                                    titulo="Capacidade do Almoxarifado (FE01)"
+                                    titulo="Capacidade do Almoxarifado"
                                     status={
                                         !insumoSelecionado || !loteSelecionado || manejo.quantidade === ""
                                             ? "pendente"
@@ -674,7 +674,7 @@ export default function Manejo() {
                                 />
 
                                 <CardValidacao
-                                    titulo="Equipamento (RF-015)"
+                                    titulo="Equipamento"
                                     status={
                                         !equipamentoSelecionado
                                             ? "pendente"
@@ -688,7 +688,7 @@ export default function Manejo() {
                                 />
 
                                 <CardValidacao
-                                    titulo="Horímetro (RF-029)"
+                                    titulo="Horímetro"
                                     status={
                                         !equipamentoSelecionado || manejo.horimetro === ""
                                             ? "pendente"

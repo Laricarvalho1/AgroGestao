@@ -420,9 +420,9 @@ export default function EstoqueDeInsumos() {
                 {/*Cabeçalho */}
                 <header className="flex flex-col gap-4 border-b border-[#bdc7b9] pb-4 xl:flex-row xl:items-center xl:justify-between">
                     <div className="min-w-0">
-                        <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-[#667362]">Operações agrícolas / Módulo de suprimentos RD-002</p>
+                        <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-[#667362]">Operações agrícolas / Módulo de suprimentos</p>
                         <h1 className="text-2xl font-bold tracking-tight text-primary sm:text-3xl">Estoque de Insumos e Almoxarifado</h1>
-                        <p className="mt-1 max-w-2xl text-sm leading-relaxed text-[#536052]">Gerenciamento físico, rastreabilidade de defensivos, sementes e conciliação ponderada unitária (UC04 / RF-058 a RF-071).</p>
+                        <p className="mt-1 max-w-2xl text-sm leading-relaxed text-[#536052]">Gerenciamento físico, rastreabilidade de defensivos, sementes e conciliação ponderada unitária.</p>
                     </div>
                     <div className="flex flex-wrap gap-2.5">
                         <button type="button" onClick={() => document.getElementById("ajuste-inventario")?.scrollIntoView({ behavior: "smooth" })} className="inline-flex items-center gap-2 rounded-lg border border-[#bdc7b9] bg-white px-3 py-2.5 text-sm font-medium shadow-sm hover:bg-gray-100"><FiSliders /> Ajuste de Inventário</button>
@@ -501,7 +501,7 @@ export default function EstoqueDeInsumos() {
                         <FiAlertTriangle className="mt-1 shrink-0 text-xl text-orange-700" aria-hidden="true" />
                         <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-start justify-between gap-2">
-                                <h2 className="font-semibold text-orange-800">Alerta de Reposição Crítica (RF-067)</h2>
+                                <h2 className="font-semibold text-orange-800">Alerta de Reposição Crítica</h2>
                                 <span className="rounded-full bg-amber-200 px-2.5 py-1 text-xs font-medium text-orange-900">Estoque mínimo atingido</span>
                             </div>
                             <p className="mt-2 text-sm leading-relaxed text-amber-950">{reposicao.map(insumo => <span key={insumo.id} className="block">{insumo.nome_do_insumo}: saldo <strong>{insumo.saldo} {insumo.unidade}</strong> (mínimo: {insumo.estoque_min} {insumo.unidade}).</span>)}</p>
@@ -512,7 +512,7 @@ export default function EstoqueDeInsumos() {
                         <FiLock className="mt-1 shrink-0 text-xl text-red-700" aria-hidden="true" />
                         <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-start justify-between gap-2">
-                                <h2 className="font-semibold text-red-800">Bloqueio e validade (RF-068)</h2>
+                                <h2 className="font-semibold text-red-800">Bloqueio e validade</h2>
                                 <span className="rounded-full bg-red-700 px-2.5 py-1 text-xs font-semibold text-white">Lote bloqueado</span>
                             </div>
                             <p className="mt-2 text-sm leading-relaxed text-red-900">{vencidos.map(lote => <span key={lote.lot_id} className="block">{lote.supply_name}: lote {lote.lot_number || "sem número"} vencido em {lote.expiry_date.split("-").reverse().join("/")}.</span>)}</p>
@@ -640,7 +640,7 @@ export default function EstoqueDeInsumos() {
                 <section id="ajuste-inventario" className="rounded-lg border border-[#bdc7b9] bg-white p-5 text-sm shadow-sm">
                     <div className="border-b border-[#bdc7b9] pb-4">
                         <h2 className="font-bold text-lg"><FiSliders className="inline text-primary" /> Ajuste e Conciliação Rápida de Inventário Físico</h2>
-                        <p className="mt-1 text-xs text-[#667362]">RF-065 / RF-066 — Não é permitido saldo final negativo.</p>
+                        <p className="mt-1 text-xs text-[#667362]">Não é permitido saldo final negativo.</p>
                     </div>
                     <form onSubmit={ajustarInventario} className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
                         <label className="flex flex-col gap-1">Insumo *
