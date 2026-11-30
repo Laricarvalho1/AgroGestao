@@ -5,6 +5,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useProfile } from "@/components/ProfileProvider";
+import LogoutButton from "@/components/LogoutButton";
 import { MENUS, estaAtivo } from "./menus";
 
 export default function Sidebar() {
@@ -37,6 +38,9 @@ export default function Sidebar() {
           );
         })}
       </nav>
+      <div className="border-t border-neutral-200 p-3">
+        <LogoutButton className="flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-3 text-base text-red-600 transition-colors hover:bg-red-100" />
+      </div>
     </aside>
   );
 }
