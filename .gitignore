@@ -4,6 +4,7 @@ bun.lock
 
 /.next/
 /out/
+/.idea/
 
 /build
 
