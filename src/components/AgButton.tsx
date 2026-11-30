@@ -1,6 +1,16 @@
-export default function AgButton({ children }: { children: React.ReactNode }) {
+export default function AgButton({
+  children,
+  disabled = false,
+}: {
+  children: React.ReactNode;
+  disabled?: boolean;
+}) {
   return (
-    <button className="cursor-pointer text-white text-sm m-1 w-full py-3 px-4 rounded-xl active:bg-lighter-primary hover:bg-darker-primary bg-primary transition">
+    <button
+      type="submit"
+      disabled={disabled}
+      className="m-1 w-full rounded-xl bg-primary px-4 py-3 text-sm text-white transition hover:bg-darker-primary active:bg-lighter-primary disabled:cursor-not-allowed disabled:opacity-60"
+    >
       {children}
     </button>
   );

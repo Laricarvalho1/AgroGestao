@@ -1,6 +1,10 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { getAuth } from "@/lib/auth";
 
-export default function Home() {
+export default async function Home() {
+  if (await getAuth()) redirect("/dashboard");
+
   return (
     <main
       className="relative flex min-h-screen flex-col bg-primary bg-cover bg-center text-white"
