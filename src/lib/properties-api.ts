@@ -1,22 +1,25 @@
-// Funcoes que as telas usam para listar e cadastrar
-
 import { CreatePropertyDTO, Property } from "@/modules/properties/property.entity";
+import { apiRequest } from "@/lib/http";
 
-// TEMPORÁRIO: enquanto a API não existe, os dados ficam no navegador.
-// Quando a rota /api/properties existir, lembrar de trocar o conteúdo das funções por fetch(...)
-const CHAVE = "agrogestao_propriedades";
-
-function lerTodas(): Property[] {
-  const salvo = localStorage.getItem(CHAVE);
-  return salvo ? JSON.parse(salvo) : [];
-}
+type PropertyResponse = Omit<Property, "total_area_hectares"> & {
+  total_area_hectares: string | number;
+};
 
 export async function listProperties(): Promise<Property[]> {
-  return lerTodas();
+  const properties = await apiRequest<PropertyResponse[]>("/api/properties");
+  return properties.map((property) => ({
+    ...property,
+    total_area_hectares: Number(property.total_area_hectares),
+  }));
 }
 
 export async function createProperty(dados: CreatePropertyDTO): Promise<Property> {
-  const nova: Property = { id: crypto.randomUUID(), ...dados };
-  localStorage.setItem(CHAVE, JSON.stringify([...lerTodas(), nova]));
-  return nova;
+  const property = await apiRequest<PropertyResponse>("/api/properties", {
+    method: "POST",
+    body: JSON.stringify(dados),
+  });
+  return {
+    ...property,
+    total_area_hectares: Number(property.total_area_hectares),
+  };
 }

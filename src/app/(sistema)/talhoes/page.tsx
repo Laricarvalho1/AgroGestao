@@ -13,10 +13,17 @@ export default function Talhoes() {
   const [talhoes, setTalhoes] = useState<Plot[]>([]);
   const [propriedades, setPropriedades] = useState<Property[]>([]);
   const [filtro, setFiltro] = useState(""); // "" = todas as propriedades
+  const [erro, setErro] = useState("");
 
   useEffect(() => {
-    listPlots().then(setTalhoes);
-    listProperties().then(setPropriedades);
+    Promise.all([listPlots(), listProperties()])
+      .then(([plots, properties]) => {
+        setTalhoes(plots);
+        setPropriedades(properties);
+      })
+      .catch((error: unknown) =>
+        setErro(error instanceof Error ? error.message : "Erro ao carregar talhões."),
+      );
   }, []);
 
   // Descobre o nome da fazenda a partir do id
@@ -37,6 +44,8 @@ export default function Talhoes() {
           + Novo Talhão
         </Link>
       </div>
+
+      {erro && <p className="mb-4 rounded-lg bg-red-50 p-3 text-red-700">{erro}</p>}
 
       <select
         className="mb-6 w-full rounded-lg border border-neutral-200 bg-white px-3 py-3 text-base md:w-80"
@@ -61,7 +70,7 @@ export default function Talhoes() {
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {talhoesFiltrados.map((t) => (
           <div key={t.id} className="rounded-2xl border border-neutral-200 border-t-4 border-t-primary bg-white p-4">
-            <h2 className="text-xl font-semibold">{t.code}</h2>
+            <h2 className="text-xl font-semibold">{t.name}</h2>
             <p className="text-neutral-500">{nomeDaPropriedade(t.property_id)}</p>
             <div className="mt-4 grid grid-cols-2 gap-3">
               <div>
@@ -69,10 +78,6 @@ export default function Talhoes() {
                 <p className="font-semibold">
                   {t.area_hectares.toLocaleString("pt-BR", { minimumFractionDigits: 2 })} ha
                 </p>
-              </div>
-              <div>
-                <p className="text-sm text-neutral-500">Solo</p>
-                <p className="font-semibold">{t.soil_type}</p>
               </div>
             </div>
           </div>

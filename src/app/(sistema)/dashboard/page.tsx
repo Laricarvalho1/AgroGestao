@@ -33,11 +33,18 @@ export default function Dashboard() {
   const [propriedades, setPropriedades] = useState<Property[]>([]);
   const [talhoes, setTalhoes] = useState<Plot[]>([]);
   const [safras, setSafras] = useState<Harvest[]>([]);
+  const [erro, setErro] = useState("");
 
   useEffect(() => {
-    listProperties().then(setPropriedades);
-    listPlots().then(setTalhoes);
-    listHarvests().then(setSafras);
+    Promise.all([listProperties(), listPlots(), listHarvests()])
+      .then(([properties, plots, harvests]) => {
+        setPropriedades(properties);
+        setTalhoes(plots);
+        setSafras(harvests);
+      })
+      .catch((error: unknown) =>
+        setErro(error instanceof Error ? error.message : "Erro ao carregar o painel."),
+      );
   }, []);
 
   // Cálculos dos indicadores
@@ -51,6 +58,7 @@ export default function Dashboard() {
     <div>
       <p className="text-sm uppercase text-neutral-500">Painel do Administrador</p>
       <h1 className="mb-6 text-2xl font-bold text-primary">Dashboard</h1>
+      {erro && <p className="mb-4 rounded-lg bg-red-50 p-3 text-red-700">{erro}</p>}
 
       {/* Indicadores de terra e safras */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -87,7 +95,7 @@ export default function Dashboard() {
               <div key={t.id}>
                 <div className="flex justify-between text-sm">
                   <span>
-                    <strong>{t.code}</strong> · {fazenda?.name}
+                    <strong>{t.name}</strong> · {fazenda?.name}
                   </span>
                   <span className="text-neutral-500">{hectares(t.area_hectares)}</span>
                 </div>

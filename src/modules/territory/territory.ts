@@ -77,7 +77,6 @@ const harvestFields = {
   start_date: dateOnlySchema,
   end_date: dateOnlySchema.nullable().optional(),
   expected_yield: expectedYieldSchema,
-  status: z.enum(["IN_PROGRESS", "COMPLETED"]),
 };
 
 export const createHarvestSchema = z
@@ -97,7 +96,7 @@ export const updateHarvestSchema = z
     start_date: harvestFields.start_date.optional(),
     end_date: harvestFields.end_date,
     expected_yield: harvestFields.expected_yield,
-    status: harvestFields.status.optional(),
+    status: z.enum(["PLANNING", "IN_PROGRESS", "COMPLETED", "CANCELED"]).optional(),
   })
   .refine((value) => Object.keys(value).length > 0)
   .refine(
@@ -125,7 +124,9 @@ export type TerritoryErrorCode =
   | "HARVEST_NOT_FOUND"
   | "AREA_EXCEEDS_PROPERTY"
   | "HARVEST_DATE_RANGE_INVALID"
-  | "HARVEST_DATE_OVERLAP";
+  | "HARVEST_DATE_OVERLAP"
+  | "HARVEST_STATUS_TRANSITION_INVALID"
+  | "HARVEST_ALREADY_IN_PROGRESS";
 
 export class TerritoryError extends Error {
   constructor(readonly code: TerritoryErrorCode) {
@@ -424,7 +425,7 @@ export async function createHarvest(input: CreateHarvestInput) {
         start_date: startDate,
         end_date: endDate,
         expected_yield: input.expected_yield?.toFixed(2) ?? null,
-        status: input.status,
+        status: "PLANNING",
       })
       .returning();
     return harvest;
@@ -439,6 +440,18 @@ export async function updateHarvest(id: string, changes: UpdateHarvestInput) {
       .where(eq(harvestsTable.id, id))
       .for("update");
     if (!current) throw new TerritoryError("HARVEST_NOT_FOUND");
+
+    if (changes.status && changes.status !== current.status) {
+      const allowedTransitions: Record<string, readonly string[]> = {
+        PLANNING: ["IN_PROGRESS", "CANCELED"],
+        IN_PROGRESS: ["COMPLETED", "CANCELED"],
+        COMPLETED: ["IN_PROGRESS"],
+        CANCELED: [],
+      };
+      if (!allowedTransitions[current.status]?.includes(changes.status)) {
+        throw new TerritoryError("HARVEST_STATUS_TRANSITION_INVALID");
+      }
+    }
 
     const plotId = changes.plot_id ?? current.plot_id;
     await lockPlots(tx, [current.plot_id, plotId]);
@@ -460,6 +473,21 @@ export async function updateHarvest(id: string, changes: UpdateHarvestInput) {
           : null;
     if (endDate && startDate > endDate) {
       throw new TerritoryError("HARVEST_DATE_RANGE_INVALID");
+    }
+
+    if (changes.status === "IN_PROGRESS") {
+      const [activeHarvest] = await tx
+        .select({ id: harvestsTable.id })
+        .from(harvestsTable)
+        .where(
+          and(
+            eq(harvestsTable.plot_id, plotId),
+            eq(harvestsTable.status, "IN_PROGRESS"),
+            ne(harvestsTable.id, id),
+          ),
+        )
+        .limit(1);
+      if (activeHarvest) throw new TerritoryError("HARVEST_ALREADY_IN_PROGRESS");
     }
 
     await ensureNoHarvestOverlap(tx, plotId, startDate, endDate, id);
@@ -506,6 +534,14 @@ export function territoryErrorResponse(error: unknown) {
     },
     HARVEST_DATE_OVERLAP: {
       message: "Já existe uma safra com datas sobrepostas neste talhão",
+      status: 409,
+    },
+    HARVEST_STATUS_TRANSITION_INVALID: {
+      message: "Esta mudança de status não é permitida",
+      status: 409,
+    },
+    HARVEST_ALREADY_IN_PROGRESS: {
+      message: "O talhão já tem outra safra em andamento",
       status: 409,
     },
   };

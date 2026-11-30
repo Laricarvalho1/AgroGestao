@@ -2,14 +2,25 @@
 
 import Sidebar from "@/components/Sidebar";
 import BottomNav from "@/components/BottomNav";
+import { ProfileProvider } from "@/components/ProfileProvider";
+import { getAuth } from "@/lib/auth";
 
-export default function LayoutSistema({ children }: { children: React.ReactNode }) {
+export default async function LayoutSistema({ children }: { children: React.ReactNode }) {
+  const auth = await getAuth();
+  const perfil =
+    auth?.role === "FIELD_MANAGER"
+      ? "gerente"
+      : auth?.role === "OPERATOR"
+        ? "operador"
+        : "administrador";
+
   return (
-    <div className="min-h-screen bg-neutral-50">
-      <Sidebar />
-      <BottomNav />
-      {/* md:ml-64 abre espaço para o menu lateral; pb-24 para a barra inferior */}
-      <main className="p-4 pb-24 md:ml-64 md:p-8">{children}</main>
-    </div>
+    <ProfileProvider perfil={perfil}>
+      <div className="min-h-screen bg-neutral-50">
+        <Sidebar />
+        <BottomNav />
+        <main className="p-4 pb-24 md:ml-64 md:p-8">{children}</main>
+      </div>
+    </ProfileProvider>
   );
 }

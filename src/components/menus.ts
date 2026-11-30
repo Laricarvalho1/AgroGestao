@@ -53,9 +53,6 @@ export const MENUS: Record<Perfil, ItemMenu[]> = {
   ],
 };
 
-// TODO: trocar pelo perfil do usuário logado quando o login guardar essa informação
-export const PERFIL_ATUAL: Perfil = "administrador";
-
 // Diz se o item do menu deve aparecer "aceso" na página atual
 export function estaAtivo(href: string, caminhoAtual: string) {
   return caminhoAtual === href || caminhoAtual.startsWith(href + "/");

@@ -11,13 +11,16 @@ import { Property } from "@/modules/properties/property.entity";
 export default function Propriedades() {
   const [propriedades, setPropriedades] = useState<Property[]>([]);
   const [carregando, setCarregando] = useState(true);
+  const [erro, setErro] = useState("");
 
   // Busca as propriedades quando a tela abre
   useEffect(() => {
-    listProperties().then((lista) => {
-      setPropriedades(lista);
-      setCarregando(false);
-    });
+    listProperties()
+      .then(setPropriedades)
+      .catch((error: unknown) =>
+        setErro(error instanceof Error ? error.message : "Erro ao carregar propriedades."),
+      )
+      .finally(() => setCarregando(false));
   }, []);
 
   return (
@@ -43,8 +46,9 @@ export default function Propriedades() {
       </div>
 
       {carregando && <p className="text-neutral-500">Carregando...</p>}
+      {erro && <p className="mb-4 rounded-lg bg-red-50 p-3 text-red-700">{erro}</p>}
 
-      {!carregando && propriedades.length === 0 && (
+      {!carregando && !erro && propriedades.length === 0 && (
         <div className="rounded-2xl border border-neutral-200 bg-white p-8 text-center">
           <p className="text-lg font-medium">Nenhuma propriedade cadastrada</p>
           <p className="mt-1 text-neutral-500">Clique em "+ Nova Propriedade" para começar.</p>

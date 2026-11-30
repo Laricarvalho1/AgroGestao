@@ -62,5 +62,5 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     maxAge: 7 * 24 * 60 * 60,
   });
 
-  return new NextResponse(null, { status: 200 });
+  return NextResponse.json({ user: responseUser });
 }

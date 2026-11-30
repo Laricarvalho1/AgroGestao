@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getAuth } from "@/lib/auth";
+import { getAuth, type AuthPayload } from "@/lib/auth";
 import { UserRole } from "@/modules/users/user.entity";
 import { territoryErrorResponse } from "@/modules/territory/territory";
 
@@ -19,7 +19,7 @@ export const deleteTerritoryRoles: readonly UserRole[] = ["ADMIN"];
 
 export async function withRoleAccess(
   allowedRoles: readonly UserRole[],
-  action: () => Promise<Response>,
+  action: (auth: AuthPayload) => Promise<Response>,
 ): Promise<Response> {
   const auth = await getAuth();
   if (!auth) {
@@ -30,7 +30,7 @@ export async function withRoleAccess(
   }
 
   try {
-    return await action();
+    return await action(auth);
   } catch (error) {
     return territoryErrorResponse(error);
   }

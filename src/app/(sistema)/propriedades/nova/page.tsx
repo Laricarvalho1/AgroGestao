@@ -32,12 +32,16 @@ export default function NovaPropriedade() {
       return;
     }
 
-    await createProperty({
-      name: nome.trim(),
-      location: localizacao.trim(),
-      total_area_hectares: areaNumero,
-    });
-    router.push("/propriedades"); // volta para a listagem
+    try {
+      await createProperty({
+        name: nome.trim(),
+        location: localizacao.trim(),
+        total_area_hectares: areaNumero,
+      });
+      router.push("/propriedades");
+    } catch (error) {
+      setErro(error instanceof Error ? error.message : "Erro ao salvar a propriedade.");
+    }
   }
 
   return (

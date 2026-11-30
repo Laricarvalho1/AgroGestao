@@ -27,13 +27,22 @@ export async function GET(_: Request, { params }: RouteContext): Promise<Respons
 }
 
 export async function PATCH(request: Request, { params }: RouteContext): Promise<Response> {
-  return withRoleAccess(writeTerritoryRoles, async () => {
+  return withRoleAccess(writeTerritoryRoles, async (auth) => {
     const { id } = await params;
     if (!validRouteId(id)) {
       return NextResponse.json({ error: "ID inválido" }, { status: 400 });
     }
     const parsed = await readJson(request, updateHarvestSchema);
     if (!parsed.ok) return parsed.response;
+    if (auth.role !== "ADMIN" && parsed.data.status === "CANCELED") {
+      return NextResponse.json({ error: "Acesso negado" }, { status: 403 });
+    }
+    if (auth.role !== "ADMIN" && parsed.data.status === "IN_PROGRESS") {
+      const current = await getHarvest(id);
+      if (current.status === "COMPLETED") {
+        return NextResponse.json({ error: "Acesso negado" }, { status: 403 });
+      }
+    }
     return NextResponse.json(await updateHarvest(id, parsed.data));
   });
 }

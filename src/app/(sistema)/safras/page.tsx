@@ -9,7 +9,7 @@ import Link from "next/link";
 import { AcaoSafra, changeHarvestStatus, listHarvests } from "@/lib/harvests-api";
 import { listPlots } from "@/lib/plots-api";
 import { listProperties } from "@/lib/properties-api";
-import { PERFIL_ATUAL } from "@/components/menus";
+import { useProfile } from "@/components/ProfileProvider";
 import { CULTURAS, Harvest, HarvestStatus, NOME_STATUS } from "@/modules/harvests/harvest.entity";
 import { Plot } from "@/modules/plots/plot.entity";
 import { Property } from "@/modules/properties/property.entity";
@@ -40,17 +40,28 @@ export default function Safras() {
   const [talhoes, setTalhoes] = useState<Plot[]>([]);
   const [propriedades, setPropriedades] = useState<Property[]>([]);
   const [filtro, setFiltro] = useState<HarvestStatus | "TODAS">("TODAS");
+  const [erro, setErro] = useState("");
 
-  const ehAdmin = PERFIL_ATUAL === "administrador";
+  const ehAdmin = useProfile() === "administrador";
 
-  function carregar() {
-    listHarvests().then(setSafras);
+  async function carregar() {
+    try {
+      const [harvests, plots, properties] = await Promise.all([
+        listHarvests(),
+        listPlots(),
+        listProperties(),
+      ]);
+      setSafras(harvests);
+      setTalhoes(plots);
+      setPropriedades(properties);
+      setErro("");
+    } catch (error) {
+      setErro(error instanceof Error ? error.message : "Erro ao carregar safras.");
+    }
   }
 
   useEffect(() => {
     carregar();
-    listPlots().then(setTalhoes);
-    listProperties().then(setPropriedades);
   }, []);
 
   // Quais botões aparecem em cada status (diagrama de estados)
@@ -86,6 +97,8 @@ export default function Safras() {
         </Link>
       </div>
 
+      {erro && <p className="mb-4 rounded-lg bg-red-50 p-3 text-red-700">{erro}</p>}
+
       {/* Filtros por status */}
       <div className="mb-6 flex gap-2 overflow-x-auto pb-1">
         {filtros.map((f) => (
@@ -101,7 +114,7 @@ export default function Safras() {
         ))}
       </div>
 
-      {safrasFiltradas.length === 0 && (
+      {!erro && safrasFiltradas.length === 0 && (
         <div className="rounded-2xl border border-neutral-200 bg-white p-8 text-center">
           <p className="text-lg font-medium">Nenhuma safra encontrada</p>
           <p className="mt-1 text-neutral-500">Abra uma safra em um talhão cadastrado.</p>
@@ -119,7 +132,7 @@ export default function Safras() {
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <h2 className="text-lg font-semibold">
-                    {s.crop} · {talhao?.code ?? "Talhão"}
+                    {s.crop} · {talhao?.name ?? "Talhão"}
                   </h2>
                   <p className="text-neutral-500">{fazenda?.name}</p>
                 </div>
@@ -129,7 +142,7 @@ export default function Safras() {
               </div>
 
               <p className="mt-4 text-neutral-700">
-                {formatarData(s.start_date)} a {formatarData(s.end_date)}
+                {formatarData(s.start_date)} a {s.end_date ? formatarData(s.end_date) : "Sem previsão"}
               </p>
               <p className="mt-1 text-neutral-700">
                 Estimativa: <strong>{s.estimated_yield.toLocaleString("pt-BR")} {unidade}</strong>

@@ -20,14 +20,19 @@ export default function NovoTalhao() {
   const [talhoes, setTalhoes] = useState<Plot[]>([]);
 
   const [propriedadeId, setPropriedadeId] = useState("");
-  const [codigo, setCodigo] = useState("");
+  const [nome, setNome] = useState("");
   const [area, setArea] = useState("");
-  const [solo, setSolo] = useState("");
   const [erro, setErro] = useState("");
 
   useEffect(() => {
-    listProperties().then(setPropriedades);
-    listPlots().then(setTalhoes);
+    Promise.all([listProperties(), listPlots()])
+      .then(([properties, plots]) => {
+        setPropriedades(properties);
+        setTalhoes(plots);
+      })
+      .catch((error: unknown) =>
+        setErro(error instanceof Error ? error.message : "Erro ao carregar dados."),
+      );
   }, []);
 
   // Área ainda livre na fazenda escolhida (RN03)
@@ -41,17 +46,22 @@ export default function NovoTalhao() {
     e.preventDefault();
     setErro("");
 
-    if (!propriedadeId || !codigo.trim() || !area || !solo.trim()) {
+    if (!propriedadeId || !nome.trim() || !area) {
       setErro("Preencha todos os campos obrigatórios.");
+      return;
+    }
+
+    const areaNumero = Number(area.replace(",", "."));
+    if (!(areaNumero > 0)) {
+      setErro("A área do talhão deve ser maior que zero.");
       return;
     }
 
     try {
       await createPlot({
         property_id: propriedadeId,
-        code: codigo.trim().toUpperCase(),
-        area_hectares: Number(area.replace(",", ".")),
-        soil_type: solo.trim(),
+        name: nome.trim(),
+        area_hectares: areaNumero,
       });
       router.push("/talhoes");
     } catch (e) {
@@ -88,9 +98,9 @@ export default function NovoTalhao() {
 
         <div>
           <label className="mb-2 block text-neutral-700">
-            Código do talhão <span className="text-secondary">*</span>
+            Nome do talhão <span className="text-secondary">*</span>
           </label>
-          <input className={classeCampo} value={codigo} onChange={(e) => setCodigo(e.target.value)} placeholder="Ex.: TAL-001" />
+          <input className={classeCampo} value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Talhão Norte" />
         </div>
 
         <div>
@@ -98,13 +108,6 @@ export default function NovoTalhao() {
             Área (ha) <span className="text-secondary">*</span>
           </label>
           <input className={classeCampo} inputMode="decimal" value={area} onChange={(e) => setArea(e.target.value)} placeholder="0,00" />
-        </div>
-
-        <div>
-          <label className="mb-2 block text-neutral-700">
-            Tipo de solo <span className="text-secondary">*</span>
-          </label>
-          <input className={classeCampo} value={solo} onChange={(e) => setSolo(e.target.value)} placeholder="Ex.: Argiloso" />
         </div>
 
         {erro && <p className="rounded-lg bg-red-50 p-3 text-red-700">{erro}</p>}

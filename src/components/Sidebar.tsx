@@ -4,11 +4,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { MENUS, PERFIL_ATUAL, estaAtivo } from "./menus";
+import { useProfile } from "@/components/ProfileProvider";
+import { MENUS, estaAtivo } from "./menus";
 
 export default function Sidebar() {
-  const caminhoAtual = usePathname(); // endereço da página aberta agora
-  const itens = MENUS[PERFIL_ATUAL];
+  const caminhoAtual = usePathname();
+  const itens = MENUS[useProfile()];
 
   return (
     <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col border-r border-neutral-200 bg-white md:flex">

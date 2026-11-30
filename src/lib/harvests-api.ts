@@ -1,83 +1,83 @@
-// Lista, cadastra e muda o status da safra, aplicando as regras de negócio:
-//      - a data de fim precisa ser depois da data de início
-//      - não pode haver duas safras com datas sobrepostas no mesmo talhão 
-//      - um talhão só pode ter uma safra em andamento por vez
-//      - cada mudança de status só é permitida a partir de certos estados
-
 import { CreateHarvestDTO, Harvest, HarvestStatus } from "@/modules/harvests/harvest.entity";
+import { apiRequest } from "@/lib/http";
 
-// TEMPORÁRIO: enquanto a API não existe, os dados ficam no navegador.
-const CHAVE = "agrogestao_safras";
-
-function lerTodas(): Harvest[] {
-  const salvo = localStorage.getItem(CHAVE);
-  return salvo ? JSON.parse(salvo) : [];
+type CropResponse = { id: string; name: string };
+type HarvestResponse = {
+  id: string;
+  plot_id: string;
+  crop_id: string;
+  start_date: string;
+  end_date: string | null;
+  expected_yield: string | number | null;
+  status: HarvestStatus;
 }
 
-function gravar(safras: Harvest[]) {
-  localStorage.setItem(CHAVE, JSON.stringify(safras));
+export async function listCrops(): Promise<CropResponse[]> {
+  return apiRequest<CropResponse[]>("/api/crops");
 }
 
 export async function listHarvests(): Promise<Harvest[]> {
-  return lerTodas();
+  const [harvests, crops] = await Promise.all([
+    apiRequest<HarvestResponse[]>("/api/harvests"),
+    listCrops(),
+  ]);
+  const cropNames = new Map(crops.map((crop) => [crop.id, crop.name]));
+  return harvests.map((harvest) => ({
+    id: harvest.id,
+    plot_id: harvest.plot_id,
+    crop: cropNames.get(harvest.crop_id) ?? "Cultura",
+    start_date: harvest.start_date.slice(0, 10),
+    end_date: harvest.end_date?.slice(0, 10) ?? "",
+    estimated_yield: Number(harvest.expected_yield ?? 0),
+    status: harvest.status,
+  }));
 }
 
 export async function createHarvest(dados: CreateHarvestDTO): Promise<Harvest> {
-  const safras = lerTodas();
-
-  if (dados.end_date <= dados.start_date) {
-    throw new Error("A data de fim deve ser depois da data de início.");
-  }
-  if (!(dados.estimated_yield > 0)) {
-    throw new Error("A estimativa de rendimento deve ser maior que zero.");
-  }
-
-  // FE01: não pode haver safras com datas sobrepostas no mesmo talhão
-  const sobreposta = safras.some(
-    (s) =>
-      s.plot_id === dados.plot_id &&
-      (s.status === "PLANNING" || s.status === "IN_PROGRESS") &&
-      dados.start_date <= s.end_date &&
-      s.start_date <= dados.end_date
+  const crops = await listCrops();
+  const existingCrop = crops.find(
+    (crop) => crop.name.toLocaleLowerCase("pt-BR") === dados.crop.toLocaleLowerCase("pt-BR"),
   );
-  if (sobreposta) {
-    throw new Error("Já existe uma safra com datas sobrepostas neste talhão.");
-  }
+  const crop =
+    existingCrop ??
+    (await apiRequest<CropResponse>("/api/crops", {
+      method: "POST",
+      body: JSON.stringify({ name: dados.crop }),
+    }));
 
-  // Toda safra nova começa "Em Planejamento"
-  const nova: Harvest = { id: crypto.randomUUID(), ...dados, status: "PLANNING" };
-  gravar([...safras, nova]);
-  return nova;
+  const created = await apiRequest<HarvestResponse>("/api/harvests", {
+    method: "POST",
+    body: JSON.stringify({
+      plot_id: dados.plot_id,
+      crop_id: crop.id,
+      start_date: dados.start_date,
+      end_date: dados.end_date,
+      expected_yield: dados.estimated_yield,
+    }),
+  });
+  return {
+    id: created.id,
+    plot_id: created.plot_id,
+    crop: crop.name,
+    start_date: created.start_date.slice(0, 10),
+    end_date: created.end_date?.slice(0, 10) ?? "",
+    estimated_yield: Number(created.expected_yield ?? 0),
+    status: created.status,
+  };
 }
 
-// Ações do diagrama de estados: de quais status cada uma pode sair e para qual vai
 const TRANSICOES = {
-  iniciar: { de: ["PLANNING"], para: "IN_PROGRESS" },
-  encerrar: { de: ["IN_PROGRESS"], para: "COMPLETED" },
-  cancelar: { de: ["PLANNING", "IN_PROGRESS"], para: "CANCELED" },
-  reabrir: { de: ["COMPLETED"], para: "IN_PROGRESS" },
+  iniciar: "IN_PROGRESS",
+  encerrar: "COMPLETED",
+  cancelar: "CANCELED",
+  reabrir: "IN_PROGRESS",
 } as const;
 
 export type AcaoSafra = keyof typeof TRANSICOES;
 
 export async function changeHarvestStatus(id: string, acao: AcaoSafra): Promise<void> {
-  const safras = lerTodas();
-  const safra = safras.find((s) => s.id === id);
-  if (!safra) throw new Error("Safra não encontrada.");
-
-  const regra = TRANSICOES[acao];
-  if (!(regra.de as readonly HarvestStatus[]).includes(safra.status)) {
-    throw new Error("Esta ação não é permitida no status atual da safra.");
-  }
-
-  // Um talhão só pode ter uma safra em andamento por vez
-  if (regra.para === "IN_PROGRESS") {
-    const outraEmAndamento = safras.some(
-      (s) => s.plot_id === safra.plot_id && s.id !== id && s.status === "IN_PROGRESS"
-    );
-    if (outraEmAndamento) throw new Error("O talhão já tem outra safra em andamento.");
-  }
-
-  safra.status = regra.para;
-  gravar(safras);
+  await apiRequest<HarvestResponse>(`/api/harvests/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify({ status: TRANSICOES[acao] }),
+  });
 }

@@ -6,12 +6,13 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { MdClose, MdMenu } from "react-icons/md";
-import { MENUS, PERFIL_ATUAL, estaAtivo } from "./menus";
+import { useProfile } from "@/components/ProfileProvider";
+import { MENUS, estaAtivo } from "./menus";
 
 export default function BottomNav() {
   const caminhoAtual = usePathname();
   const [maisAberto, setMaisAberto] = useState(false);
-  const itens = MENUS[PERFIL_ATUAL];
+  const itens = MENUS[useProfile()];
 
   // Até 4 itens cabem na barra. Se tiver mais, mostra 3 + o botão "Mais".
   const temMais = itens.length > 4;

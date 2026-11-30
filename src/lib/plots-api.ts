@@ -1,42 +1,25 @@
-// Aplica as regras de negócio
-
 import { CreatePlotDTO, Plot } from "@/modules/plots/plot.entity";
-import { listProperties } from "@/lib/properties-api";
+import { apiRequest } from "@/lib/http";
 
-// TEMPORÁRIO: enquanto a API não existe, os dados ficam no navegador.
-const CHAVE = "agrogestao_talhoes";
-
-function lerTodos(): Plot[] {
-  const salvo = localStorage.getItem(CHAVE);
-  return salvo ? JSON.parse(salvo) : [];
-}
+type PlotResponse = Omit<Plot, "area_hectares"> & {
+  area_hectares: string | number;
+};
 
 export async function listPlots(): Promise<Plot[]> {
-  return lerTodos();
+  const plots = await apiRequest<PlotResponse[]>("/api/plots");
+  return plots.map((plot) => ({
+    ...plot,
+    area_hectares: Number(plot.area_hectares),
+  }));
 }
 
 export async function createPlot(dados: CreatePlotDTO): Promise<Plot> {
-  const talhoes = lerTodos();
-  const propriedade = (await listProperties()).find((p) => p.id === dados.property_id);
-
-  if (!propriedade) throw new Error("Selecione uma propriedade válida.");
-  if (!(dados.area_hectares > 0)) throw new Error("A área do talhão deve ser maior que zero.");
-
-  const doMesmaFazenda = talhoes.filter((t) => t.property_id === dados.property_id);
-
-  if (doMesmaFazenda.some((t) => t.code === dados.code)) {
-    throw new Error(`Já existe um talhão ${dados.code} nesta propriedade.`);
-  }
-
-  // RN03: a soma dos talhões não pode passar da área total da propriedade
-  const areaOcupada = doMesmaFazenda.reduce((soma, t) => soma + t.area_hectares, 0);
-  if (areaOcupada + dados.area_hectares > propriedade.total_area_hectares) {
-    throw new Error(
-      `A soma dos talhões (${areaOcupada + dados.area_hectares} ha) ultrapassa a área da propriedade (${propriedade.total_area_hectares} ha).`
-    );
-  }
-
-  const novo: Plot = { id: crypto.randomUUID(), ...dados };
-  localStorage.setItem(CHAVE, JSON.stringify([...talhoes, novo]));
-  return novo;
+  const plot = await apiRequest<PlotResponse>("/api/plots", {
+    method: "POST",
+    body: JSON.stringify(dados),
+  });
+  return {
+    ...plot,
+    area_hectares: Number(plot.area_hectares),
+  };
 }

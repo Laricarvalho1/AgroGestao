@@ -34,8 +34,14 @@ export default function NovaSafra() {
 
   // Carrega os talhões ao abrir a tela
   useEffect(() => {
-    listPlots().then(setTalhoes);
-    listProperties().then(setPropriedades);
+    Promise.all([listPlots(), listProperties()])
+      .then(([plots, properties]) => {
+        setTalhoes(plots);
+        setPropriedades(properties);
+      })
+      .catch((error: unknown) =>
+        setErro(error instanceof Error ? error.message : "Erro ao carregar dados."),
+      );
   }, []);
 
   const unidade = CULTURAS.find((c) => c.nome === cultura)?.unidade ?? "";
@@ -49,6 +55,15 @@ export default function NovaSafra() {
       setErro("Preencha todos os campos obrigatórios.");
       return;
     }
+    if (fim < inicio) {
+      setErro("A data de fim deve ser posterior ou igual à data de início.");
+      return;
+    }
+    const rendimento = Number(estimativa.replace(",", "."));
+    if (!(rendimento > 0)) {
+      setErro("A estimativa de rendimento deve ser maior que zero.");
+      return;
+    }
 
     try {
       await createHarvest({
@@ -56,7 +71,7 @@ export default function NovaSafra() {
         crop: cultura,
         start_date: inicio,
         end_date: fim,
-        estimated_yield: Number(estimativa.replace(",", ".")),
+        estimated_yield: rendimento,
       });
       router.push("/safras");
     } catch (e) {
@@ -78,7 +93,7 @@ export default function NovaSafra() {
             <option value="">Selecione...</option>
             {talhoes.map((t) => (
               <option key={t.id} value={t.id}>
-                {t.code} — {propriedades.find((p) => p.id === t.property_id)?.name}
+                {t.name} — {propriedades.find((p) => p.id === t.property_id)?.name}
               </option>
             ))}
           </select>

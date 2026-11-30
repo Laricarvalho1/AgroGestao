@@ -2,28 +2,32 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import AgButton from "@/components/AgButton";
 import * as api from "@/lib/api";
 
 export default function Login() {
-  const options = [
-    { id: "administrador", label: "Administrador" },
-    { id: "gerente", label: "Gerente Campo" },
-    { id: "operador", label: "Operador" },
-  ];
-
-  const [optionSelected, setOptionSelected] = useState("administrador");
+  const router = useRouter();
   const [acessKey, setAcessKey] = useState("");
   const [password, setPassword] = useState("");
-  const [remember, setRemember] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [erro, setErro] = useState("");
 
   async function handleSubmit(e: React.SubmitEvent) {
     e.preventDefault();
-
-    //A posteriori usar esse payload para contexto global do usuário logado
-    const payload = await api.login({ email: acessKey, password });
-    //Aqui esta criando token mas no momento o remember é inutil
+    setErro("");
+    try {
+      const user = await api.login({ email: acessKey, password });
+      const destino =
+        user.role === "ADMIN"
+          ? "/dashboard"
+          : user.role === "FIELD_MANAGER"
+            ? "/safras"
+            : "/manejo";
+      router.replace(destino);
+    } catch (error) {
+      setErro(error instanceof Error ? error.message : "Não foi possível entrar.");
+    }
   }
 
   return (
@@ -45,39 +49,16 @@ export default function Login() {
 
       <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
         <div>
-          <label className="mb-2 block text-sm text-neutral-700">
-            Perfil Operacional
-          </label>
-
-          <div className="flex gap-1 rounded-lg bg-neutral-100 p-1">
-            {options.map((op) => (
-              <button
-                key={op.id}
-                type="button"
-                onClick={() => setOptionSelected(op.id)}
-                className={`flex-1 cursor-pointer rounded-md px-2 py-2 text-sm transition ${
-                  optionSelected === op.id
-                    ? "bg-white font-semibold text-primary shadow-sm"
-                    : "text-neutral-600 hover:bg-neutral-200"
-                }`}
-              >
-                {op.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div>
           <label
             htmlFor="access-key"
             className="mb-2 block text-sm text-neutral-700"
           >
-            E-mail ou ID de Acesso
+            E-mail
           </label>
 
           <input
             id="access-key"
-            type="text"
+            type="email"
             autoComplete="username"
             className="w-full rounded-lg border border-neutral-200 px-3 py-3 text-sm outline-none transition focus:border-primary"
             placeholder="operacoes.campo@agrogestao.com.br"
@@ -117,17 +98,7 @@ export default function Login() {
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-3">
-          <label className="flex cursor-pointer items-center gap-2 text-sm text-neutral-700">
-            <input
-              type="checkbox"
-              checked={remember}
-              onChange={(e) => setRemember(e.target.checked)}
-              className="accent-primary"
-            />
-            Lembrar-me
-          </label>
-
+        <div className="flex justify-end">
           <Link
             href="/auth/forgot-password"
             className="text-sm text-orange-700 hover:text-orange-600"
@@ -135,6 +106,8 @@ export default function Login() {
             Esqueceu a senha?
           </Link>
         </div>
+
+        {erro && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{erro}</p>}
 
         <AgButton>Entrar no Sistema →</AgButton>
 
