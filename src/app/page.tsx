@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { getAuth } from "@/lib/auth";
 
 export default async function Home() {
-  if (await getAuth()) redirect("/dashboard");
+  if (await getAuth()) redirect("/inicio");
 
   return (
     <main

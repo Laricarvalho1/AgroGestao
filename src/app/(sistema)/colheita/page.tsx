@@ -79,7 +79,7 @@ export default function ColheitaPage() {
     "w-full min-w-0 rounded-lg border border-[#c0c8bc] bg-[#f8f7f6] px-3 py-3 text-base font-normal text-[#222722] outline-none focus:border-primary focus:ring-2 focus:ring-green-100 md:text-sm";
 
   const [harvests, setHarvests] = useState<HarvestOption[]>([]);
-  const [loadingHarvests, setLoadingHarvests] = useState(true);
+  const [loadingHarvests, setLoadingHarvests] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
@@ -119,11 +119,11 @@ export default function ColheitaPage() {
     safraSelecionada.status !== "IN_PROGRESS";
 
   const labelStatusSafra = (status?: string) => {
-  if (!status) return "—";
-  if (status === "IN_PROGRESS" || status === "ACTIVE") return "Em Andamento";
-  if (status === "COMPLETED" || status === "CLOSED") return "Encerrada";
-  return status;
-};
+    if (!status) return "—";
+    if (status === "IN_PROGRESS" || status === "ACTIVE") return "Em Andamento";
+    if (status === "COMPLETED" || status === "CLOSED") return "Encerrada";
+    return status;
+  };
 
   const volumeNum = Number(form.volume_harvested);
   const volumeInvalido =
@@ -145,7 +145,7 @@ export default function ColheitaPage() {
   const checkVolume = Boolean(form.volume_harvested !== "" && !volumeInvalido);
   const checkTicket = Boolean(form.weighing_ticket.trim().length > 0);
   const checkDestinoData = Boolean(
-    form.storage_destination.trim().length > 0 && form.harvest_date
+    form.storage_destination.trim().length > 0 && form.harvest_date,
   );
 
   const validosCount = [
@@ -192,11 +192,13 @@ export default function ColheitaPage() {
       const data = await response.json();
 
       if (!response.ok) {
-        setApiError(data?.error ?? "Erro ao registrar apontamento de colheita.");
+        setApiError(
+          data?.error ?? "Erro ao registrar apontamento de colheita.",
+        );
         return;
       }
-    //alterei aqui para ajustar função registrarColheita
-    const r = data.receipt ?? data;
+      //alterei aqui para ajustar função registrarColheita
+      const r = data.receipt ?? data;
       setReceipt({
         id: r.ticket_id ?? r.id,
         harvest_id: r.harvest_id,
@@ -232,7 +234,6 @@ export default function ColheitaPage() {
                 emissão de recibo eletrônico de armazenamento.
               </p>
             </div>
-          
           </div>
         </header>
 
@@ -309,9 +310,7 @@ export default function ColheitaPage() {
                   1
                 </span>
                 <div className="flex-1">
-                  <h2 className="font-bold">
-                    Identificação da Safra Ativa
-                  </h2>
+                  <h2 className="font-bold">Identificação da Safra Ativa</h2>
                   <p className="mt-1 text-xs text-[#667362]">
                     Selecione o ciclo produtivo em andamento para apropriação da
                     colheita.
@@ -343,7 +342,8 @@ export default function ColheitaPage() {
                     {harvests.map((h) => (
                       <option key={h.id} value={h.id}>
                         Safra {h.id.slice(0, 8)} — Início:{" "}
-                        {formatDateBR(h.start_date)} ({labelStatusSafra(h.status)})
+                        {formatDateBR(h.start_date)} (
+                        {labelStatusSafra(h.status)})
                       </option>
                     ))}
                   </select>
@@ -381,9 +381,7 @@ export default function ColheitaPage() {
                   2
                 </span>
                 <div className="flex-1">
-                  <h2 className="font-bold">
-                    Pesagem, Ticket e Destino
-                  </h2>
+                  <h2 className="font-bold">Pesagem, Ticket e Destino</h2>
                   <p className="mt-1 text-xs text-[#667362]">
                     Dados do romaneio de balança e local de armazenagem.
                   </p>
@@ -643,13 +641,14 @@ export default function ColheitaPage() {
                 </span>
               </div>
               {receipt.accumulated_volume !== undefined && (
-             <div className="flex justify-between">
-               <span className="text-[#667362]">Acumulado na Safra:</span>
-               <span className="font-semibold">
-                 {receipt.accumulated_volume} {receipt.unit}
-               </span>
-             </div>
-           )} {/*add aqui pra mostrar o volume acumulado e a produtividade */}
+                <div className="flex justify-between">
+                  <span className="text-[#667362]">Acumulado na Safra:</span>
+                  <span className="font-semibold">
+                    {receipt.accumulated_volume} {receipt.unit}
+                  </span>
+                </div>
+              )}{" "}
+              {/*add aqui pra mostrar o volume acumulado e a produtividade */}
               {receipt.yield_per_hectare !== undefined && (
                 <div className="flex justify-between">
                   <span className="text-[#667362]">Produtividade Atual:</span>
@@ -657,7 +656,8 @@ export default function ColheitaPage() {
                     {receipt.yield_per_hectare} {receipt.unit}/ha
                   </span>
                 </div>
-              )} {/*vai ate aqui */}
+              )}{" "}
+              {/*vai ate aqui */}
               <div className="flex justify-between">
                 <span className="text-[#667362]">Destino:</span>
                 <span className="font-semibold">
