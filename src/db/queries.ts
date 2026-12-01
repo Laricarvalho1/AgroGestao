@@ -190,8 +190,15 @@ export async function createHarvestRecord(dto: CreateHarvestRecordDTO) {
     // Busca a safra para validar se está em andamento
     const harvest = (
       await tx
-        .select()
+        .select({
+          status: schema.harvestsTable.status,
+          area_hectares: schema.plotsTable.area_hectares,
+        })
         .from(schema.harvestsTable)
+        .innerJoin(
+          schema.plotsTable,
+          eq(schema.harvestsTable.plot_id, schema.plotsTable.id)
+        )
         .where(eq(schema.harvestsTable.id, dto.harvest_id))
     )[0];
 
@@ -226,29 +233,7 @@ export async function createHarvestRecord(dto: CreateHarvestRecordDTO) {
       0
     );
 
-    // Busca a área do talhão (ou propriedade) sem abortar a transação
-    let areaHectares = 0;
-    const tableCheck = await tx.execute(
-      sql`SELECT to_regclass('public.plots') AS tbl`
-    );
-    const plotsExists = Boolean(
-      (tableCheck.rows?.[0] as { tbl?: string | null } | undefined)?.tbl
-    );
-
-    if (plotsExists) {
-      const plotRes = await tx.execute(
-        sql`SELECT area_hectares FROM plots WHERE id = ${harvest.plot_id} LIMIT 1`
-      );
-      const row = plotRes.rows?.[0] as
-        | { area_hectares?: string | number }
-        | undefined;
-      areaHectares = Number(row?.area_hectares ?? 0);
-    }
-
-    if (areaHectares <= 0) {
-      const props = await tx.select().from(schema.propertiesTable).limit(1);
-      areaHectares = Number(props[0]?.total_area_hectares ?? 0);
-    }
+    const areaHectares = Number(harvest.area_hectares);
 
     const yieldPerHectare =
       areaHectares > 0 ? Number((totalHarvested / areaHectares).toFixed(2)) : 0;
