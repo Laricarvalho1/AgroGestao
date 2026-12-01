@@ -12,6 +12,12 @@ function validarDocumentoComprador(value: unknown): asserts value is string {
     }
 }
 
+function validarUnidadeProducao(value: unknown): asserts value is "sc" | "t" {
+    if (value !== "sc" && value !== "t") {
+        throw new Error("A unidade de produção deve ser 'sc' ou 't'.");
+    }
+}
+
 export class SalesContractService{
 
     private salesContractRepository = new SalesContractRepository()
@@ -67,6 +73,7 @@ export class SalesContractService{
         contact?: string | null,
         }){
 
+        validarUnidadeProducao(dados.unit);
         validarDocumentoComprador(dados.tax_id);
 
         const salesContract = new SalesContract(null, dados.buyer,
@@ -161,6 +168,7 @@ export class SalesContractService{
             throw new Error("A safra está bloqueada para operações financeiras.");
         }
 
+        if (dados.unit !== undefined) validarUnidadeProducao(dados.unit);
         salesContract.updateData(dados);
         validarDocumentoComprador(salesContract.getTaxId());
 
