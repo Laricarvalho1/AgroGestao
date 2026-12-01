@@ -106,14 +106,16 @@ export async function closeServiceOrder(
 
     const totalCost = dto.parts_cost + dto.labor_cost;
 
-    await tx.insert(schema.financialEntriesTable).values({
-      property_id: equipment.property_id,
-      harvest_id: dto.harvest_id ?? null,
-      type: "EXPENSE",
-      category: "Mecanização / Frota",
-      amount: totalCost.toFixed(2),
-      entry_date: new Date(),
-    });
+    if (totalCost > 0) {
+      await tx.insert(schema.financialEntriesTable).values({
+        property_id: equipment.property_id,
+        harvest_id: dto.harvest_id ?? null,
+        type: "EXPENSE",
+        category: "Mecanização / Frota",
+        amount: totalCost.toFixed(2),
+        entry_date: new Date(),
+      });
+    }
 
     return updatedOs;
   });
