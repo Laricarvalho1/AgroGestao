@@ -102,7 +102,7 @@ export async function generateOperationalDRE(filters: DREQueryDTO) {
     }))
     .sort((a, b) => b.total - a.total);
 
-  // 5) calcula indicadores por hectare (RN01) usando a área da(s) propriedade(s)
+  // 5) carrega propriedades para o fallback da distribuição do gráfico
   const properties = filters.property_id
     ? await db
         .select()
@@ -110,17 +110,7 @@ export async function generateOperationalDRE(filters: DREQueryDTO) {
         .where(eq(schema.propertiesTable.id, filters.property_id))
     : await db.select().from(schema.propertiesTable);
 
-  const totalHectares = properties.reduce(
-    (acc, prop) => acc + Number(prop.total_area_hectares),
-    0
-  );
-
-  const costPerHectare =
-    totalHectares > 0 ? Number((totalExpense / totalHectares).toFixed(2)) : 0;
-  const profitPerHectare =
-    totalHectares > 0 ? Number((netProfit / totalHectares).toFixed(2)) : 0;
-
-    // 6) distribuição de hectares por talhão para o gráfico do DRE
+  // 6) distribuição de hectares por talhão para o gráfico do DRE
   let plotsDistribution: { id: string; name: string; area_hectares: number }[] = [];
   try {
     const plotsResult = filters.property_id
@@ -142,6 +132,15 @@ export async function generateOperationalDRE(filters: DREQueryDTO) {
   } catch {
     plotsDistribution = [];
   }
+
+  const totalHectares = plotsDistribution.reduce(
+    (total, plot) => total + plot.area_hectares,
+    0
+  );
+  const costPerHectare =
+    totalHectares > 0 ? Number((totalExpense / totalHectares).toFixed(2)) : 0;
+  const profitPerHectare =
+    totalHectares > 0 ? Number((netProfit / totalHectares).toFixed(2)) : 0;
 
   // Fallback para propriedades caso ainda não existam talhões cadastrados
   if (plotsDistribution.length === 0) {
