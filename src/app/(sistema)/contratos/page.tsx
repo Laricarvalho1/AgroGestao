@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { FiCheck, FiDownload, FiEdit2, FiPlus, FiSearch, FiTrash2, FiXCircle } from "react-icons/fi";
+import { FiCheck, FiDownload, FiEdit2, FiFileText, FiPlus, FiSearch, FiTrash2, FiXCircle } from "react-icons/fi";
 import Aviso from "@/components/ui/Aviso";
 import Botao from "@/components/ui/Botao";
 import CartaoIndicador from "@/components/ui/CartaoIndicador";
@@ -15,7 +15,7 @@ import { requisitar } from "@/lib/http";
 import { usePermissoes } from "@/lib/permissoes";
 import { opcoesPropriedades, opcoesSafras, rotuloDe, URL_COLHEITAS, URL_PROPRIEDADES, type Propriedade, type RegistroColheita } from "@/lib/referencias";
 import { useLista } from "@/lib/useLista";
-//import Comprovante from "./Comprovante";
+import Comprovante from "./Comprovante";
 import FormContrato from "./FormContrato";
 import PainelSaldo from "./PainelSaldo";
 import { SITUACAO_CONTRATO, type Contrato, type StatusContrato } from "./tipos";
@@ -141,6 +141,11 @@ function Contratos() {
           {pendente && (
               <Botao variante="perigo" onClick={() => setAcao({ tipo: "excluir", contrato: c })} aria-label={`Excluir contrato ${nome(c)}`}>
                 <FiTrash2 aria-hidden="true" /> Excluir
+              </Botao>
+          )}
+          {c.status === "CONFIRMED" && (
+              <Botao onClick={() => setAcao({ tipo: "comprovante", contrato: c })} aria-label={`Emitir comprovante do contrato ${nome(c)}`}>
+                <FiFileText aria-hidden="true" /> Comprovante
               </Botao>
           )}
         </div>
@@ -380,6 +385,14 @@ function Contratos() {
                 perigo
                 aoConfirmar={() => executar(`/api/sales-contracts/${acao.contrato.id}`, "DELETE", `Contrato ${nome(acao.contrato)} excluído.`)}
                 aoCancelar={() => setAcao(null)}
+            />
+        )}
+        {acao?.tipo === "comprovante" && (
+            <Comprovante
+                contrato={acao.contrato}
+                propriedade={nomeProp(acao.contrato.property_id)}
+                safra={nomeSafra(acao.contrato.harvest_id)}
+                aoFechar={() => setAcao(null)}
             />
         )}
       </div>

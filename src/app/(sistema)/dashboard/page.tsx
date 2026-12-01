@@ -34,6 +34,8 @@ export default function Dashboard() {
   const [talhoes, setTalhoes] = useState<Plot[]>([]);
   const [safras, setSafras] = useState<Harvest[]>([]);
   const [erro, setErro] = useState("");
+  const [carregando, setCarregando] = useState(true);
+  const [atualizadoEm, setAtualizadoEm] = useState<Date | null>(null);
 
   useEffect(() => {
     Promise.all([listProperties(), listPlots(), listHarvests()])
@@ -41,10 +43,12 @@ export default function Dashboard() {
         setPropriedades(properties);
         setTalhoes(plots);
         setSafras(harvests);
+        setAtualizadoEm(new Date());
       })
       .catch((error: unknown) =>
         setErro(error instanceof Error ? error.message : "Erro ao carregar o painel."),
-      );
+      )
+      .finally(() => setCarregando(false));
   }, []);
 
   // Cálculos dos indicadores
@@ -58,27 +62,39 @@ export default function Dashboard() {
     <div>
       <p className="text-sm uppercase text-neutral-500">Painel do Administrador</p>
       <h1 className="mb-6 text-2xl font-bold text-primary">Dashboard</h1>
+      <p className="mb-4 text-sm text-neutral-500" aria-live="polite">
+        {atualizadoEm
+          ? `Dados carregados em ${atualizadoEm.toLocaleString("pt-BR")}`
+          : carregando
+            ? "Carregando indicadores..."
+            : "Não foi possível atualizar os indicadores."}
+      </p>
       {erro && <p className="mb-4 rounded-lg bg-red-50 p-3 text-red-700">{erro}</p>}
+      {!carregando && !erro && propriedades.length === 0 && (
+        <p className="mb-4 rounded-lg border border-[#bdc7b9] bg-white p-3 text-neutral-700">
+          Nenhuma propriedade cadastrada. Cadastre uma propriedade para começar a acompanhar os indicadores.
+        </p>
+      )}
 
       {/* Indicadores de terra e safras */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Indicador
           titulo="Área total"
-          valor={hectares(areaTotal)}
-          detalhe={`${propriedades.length} propriedade(s)`}
+          valor={carregando ? "—" : hectares(areaTotal)}
+          detalhe={propriedades.length ? `${propriedades.length} propriedade(s)` : carregando ? "Carregando..." : "Nenhuma propriedade cadastrada"}
           href="/propriedades"
         />
         <Indicador
           titulo="Área em talhões"
-          valor={hectares(areaEmTalhoes)}
+          valor={carregando ? "—" : hectares(areaEmTalhoes)}
           detalhe={`${ocupacao}% da área ocupada`}
           href="/talhoes"
         />
-        <Indicador titulo="Talhões cadastrados" valor={String(talhoes.length)} href="/talhoes" />
+        <Indicador titulo="Talhões cadastrados" valor={carregando ? "—" : String(talhoes.length)} href="/talhoes" />
         <Indicador
           titulo="Safras em andamento"
-          valor={String(emAndamento)}
-          detalhe={`${emPlanejamento} em planejamento`}
+          valor={carregando ? "—" : String(emAndamento)}
+          detalhe={safras.length ? `${emPlanejamento} em planejamento` : carregando ? "Carregando..." : "Nenhuma safra cadastrada"}
           href="/safras"
         />
       </div>
@@ -86,7 +102,8 @@ export default function Dashboard() {
       {/* Ocupação de hectares por talhão */}
       <div className="mt-6 rounded-2xl border border-neutral-200 bg-white p-4">
         <h2 className="mb-4 font-semibold">Hectares por talhão</h2>
-        {talhoes.length === 0 && <p className="text-neutral-500">Nenhum talhão cadastrado.</p>}
+        {carregando && <p className="text-neutral-500">Carregando talhões...</p>}
+        {!carregando && talhoes.length === 0 && <p className="text-neutral-500">Nenhum talhão cadastrado.</p>}
         <div className="flex flex-col gap-3">
           {talhoes.map((t) => {
             const fazenda = propriedades.find((p) => p.id === t.property_id);

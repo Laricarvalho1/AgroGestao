@@ -75,6 +75,7 @@ export default function DREPage() {
   const [report, setReport] = useState<DREReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
 
   const [propertyId, setPropertyId] = useState("");
   const [harvestId, setHarvestId] = useState("");
@@ -82,15 +83,15 @@ export default function DREPage() {
   const [endDate, setEndDate] = useState("");
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
 
-  async function fetchDRE() {
+  async function fetchDRE(filters = { propertyId, harvestId, startDate, endDate }) {
     setLoading(true);
     setError(null);
     try {
       const params = new URLSearchParams();
-      if (propertyId) params.set("property_id", propertyId);
-      if (harvestId) params.set("harvest_id", harvestId);
-      if (startDate) params.set("start_date", startDate);
-      if (endDate) params.set("end_date", endDate);
+      if (filters.propertyId) params.set("property_id", filters.propertyId);
+      if (filters.harvestId) params.set("harvest_id", filters.harvestId);
+      if (filters.startDate) params.set("start_date", filters.startDate);
+      if (filters.endDate) params.set("end_date", filters.endDate);
 
       const queryString = params.toString();
       const url = queryString
@@ -106,6 +107,7 @@ export default function DREPage() {
 
       const data: DREReport = await response.json();
       setReport(data);
+      setUpdatedAt(new Date());
     } catch {
       setError("Erro de conexão ao consultar o DRE Operacional.");
     } finally {
@@ -142,12 +144,7 @@ export default function DREPage() {
     setStartDate("");
     setEndDate("");
     setExpandedCategory(null);
-    setTimeout(() => {
-      fetch("/api/financial/dre")
-        .then((r) => r.json())
-        .then((data) => setReport(data))
-        .catch(() => {});
-    }, 0);
+    fetchDRE({ propertyId: "", harvestId: "", startDate: "", endDate: "" });
   }
 
   const netProfit = report?.summary.net_profit ?? 0;
@@ -162,6 +159,11 @@ export default function DREPage() {
           <p className="text-sm text-gray-600">
             Consolidação de receitas, custos operacionais por categoria e
             margem por hectare.
+          </p>
+          <p className="mt-1 text-sm text-gray-500" aria-live="polite">
+            {updatedAt
+              ? `Última atualização bem-sucedida: ${updatedAt.toLocaleString("pt-BR")}`
+              : "Aguardando a primeira atualização dos dados."}
           </p>
         </div>
 
@@ -260,6 +262,11 @@ export default function DREPage() {
         <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-800">
           {error}
         </div>
+      )}
+      {!loading && report?.summary.total_records === 0 && (
+        <p className="rounded-xl border border-[#bdc7b9] bg-white p-4 text-sm text-gray-700">
+          Nenhum lançamento financeiro encontrado para os filtros selecionados.
+        </p>
       )}
 
       {/* cards de indicadores principais */}
