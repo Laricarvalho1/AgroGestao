@@ -89,7 +89,9 @@ export default function FormContrato({
         : "Selecione a propriedade.",
     harvest_id: escolheu ? undefined : harvestId ? "ID da safra inválido." : "Selecione a safra.",
     buyer: erroTexto(dados.buyer, "o nome ou razão social do comprador", 150),
-    tax_id: erroDocumento(dados.tax_id),
+    tax_id: dados.tax_id.trim()
+      ? erroDocumento(dados.tax_id)
+      : "Informe o CPF/CNPJ do comprador.",
     contact: dados.contact.trim().length > 150 ? "Use no máximo 150 caracteres." : undefined,
     contract_date: /^\d{4}-\d{2}-\d{2}$/.test(dados.contract_date) ? undefined : "Informe a data do contrato.",
     quantity: erroNumero(dados.quantity, "a quantidade", { casas: 3, maiorQueZero: true, max: MAXIMO_QUANTIDADE }),
@@ -193,6 +195,7 @@ export default function FormContrato({
           <CampoTexto
             id="tax_id"
             rotulo="CPF/CNPJ do comprador"
+            obrigatorio
             inputMode="numeric"
             value={dados.tax_id}
             onChange={mudar("tax_id")}

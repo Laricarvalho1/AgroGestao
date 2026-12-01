@@ -1,6 +1,16 @@
 import { SalesContract } from "./sales-contract.entity";
 import { SalesContractRepository } from "./sales-contract.repository";
 
+function validarDocumentoComprador(value: unknown): asserts value is string {
+    if (typeof value !== "string" || !value.trim()) {
+        throw new Error("O CPF/CNPJ do comprador é obrigatório.");
+    }
+
+    const digits = value.replace(/\D/g, "");
+    if (!/^[\d.\-/\s]+$/.test(value) || (digits.length !== 11 && digits.length !== 14)) {
+        throw new Error("Informe um CPF (11 dígitos) ou CNPJ (14 dígitos).");
+    }
+}
 
 export class SalesContractService{
 
@@ -56,6 +66,8 @@ export class SalesContractService{
         tax_id?: string | null,
         contact?: string | null,
         }){
+
+        validarDocumentoComprador(dados.tax_id);
 
         const salesContract = new SalesContract(null, dados.buyer,
             dados.quantity,
@@ -150,6 +162,7 @@ export class SalesContractService{
         }
 
         salesContract.updateData(dados);
+        validarDocumentoComprador(salesContract.getTaxId());
 
         const unidadesRegistradas = await this.salesContractRepository.getHarvestUnits(
             salesContract.getHarvestId()
