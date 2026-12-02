@@ -7,6 +7,7 @@ export interface UserDatabaseRow {
   name: string;
   email: string;
   role: UserRole;
+  active: boolean;
   password_hash: string;
   created_at: Date;
   updated_at: Date;
@@ -17,6 +18,7 @@ export class User {
   readonly name!: string;
   readonly email!: string;
   readonly role!: UserRole;
+  readonly active!: boolean;
   readonly created_at!: Date;
   readonly updated_at!: Date;
   private password_hash!: string;
@@ -26,6 +28,7 @@ export class User {
     this.name = data.name;
     this.email = data.email;
     this.role = data.role;
+    this.active = data.active ?? true;
     this.password_hash = data.password_hash;
     this.created_at = data.created_at;
     this.updated_at = data.updated_at;
@@ -62,5 +65,9 @@ export class User {
 
   getUpdatedAt(): Date {
     return this.updated_at;
+  }
+
+  isActive(): boolean {
+    return this.active;
   }
 }

@@ -1,5 +1,6 @@
 import jwt from "jsonwebtoken";
 import { cookies } from "next/headers";
+import { getUserById } from "@/db/queries";
 import { UserRole } from "@/modules/users/user.entity";
 
 export interface AuthPayload {
@@ -11,19 +12,22 @@ export interface AuthPayload {
 
 export function getJwtSecret(): string {
   const secret = process.env.JWT_SECRET;
-  if (!secret) throw new Error("JWT_SECRET não configurada");
+  if (!secret) {
+    throw new Error("JWT_SECRET não está definido no ambiente.");
+  }
   return secret;
 }
 
-function isAuthPayload(value: string | jwt.JwtPayload): value is jwt.JwtPayload & AuthPayload {
-  if (typeof value !== "object" || value === null) return false;
+function isAuthPayload(payload: unknown): payload is AuthPayload {
+  if (!payload || typeof payload !== "object") return false;
+  const data = payload as Record<string, unknown>;
   return (
-    typeof value.id === "string" &&
-    typeof value.name === "string" &&
-    typeof value.email === "string" &&
-    (value.role === "ADMIN" ||
-      value.role === "FIELD_MANAGER" ||
-      value.role === "OPERATOR")
+    typeof data.id === "string" &&
+    typeof data.name === "string" &&
+    typeof data.email === "string" &&
+    (data.role === "ADMIN" ||
+      data.role === "FIELD_MANAGER" ||
+      data.role === "OPERATOR")
   );
 }
 
@@ -31,30 +35,24 @@ export async function getAuth(): Promise<AuthPayload | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get("auth-token")?.value;
   if (!token) return null;
+
   const secret = getJwtSecret();
 
   try {
     const decoded = jwt.verify(token, secret);
     if (!isAuthPayload(decoded)) return null;
+
+    const dbUser = await getUserById(decoded.id);
+    if (!dbUser || !dbUser.active) return null;
+
     return {
-      id: decoded.id,
-      name: decoded.name,
-      email: decoded.email,
-      role: decoded.role,
+      id: dbUser.id,
+      name: dbUser.name,
+      email: dbUser.email,
+      role: dbUser.role,
     };
-  } catch {
+  } catch (error) {
+    console.error("Erro ao validar sessão em getAuth:", error);
     return null;
   }
-}
-
-export async function requireAdmin(): Promise<AuthPayload | null> {
-  const auth = await getAuth();
-  return auth?.role === "ADMIN" ? auth : null;
-}
-
-export function hasRole(
-  role: UserRole,
-  ...allowedRoles: [UserRole, ...UserRole[]]
-): boolean {
-  return allowedRoles.includes(role);
 }

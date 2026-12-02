@@ -90,6 +90,7 @@ export async function updateUser(
     name?: string;
     email?: string;
     role?: UserDatabaseRow["role"];
+    active?: boolean;
     password_hash?: string;
   },
 ): Promise<UserDatabaseRow | undefined> {

@@ -42,6 +42,13 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: "E-mail ou senha inválidos" }, { status: 401 });
   }
 
+  if (!user.isActive()) {
+    return NextResponse.json(
+      { error: "Conta inativa. Entre em contato com o administrador." },
+      { status: 403 },
+    );
+  }
+
   const responseUser = ResponseUserDTO.fromUser(user);
   const token = jwt.sign(
     {

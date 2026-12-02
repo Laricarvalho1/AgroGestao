@@ -1,4 +1,4 @@
-import { getUserById, updateUser } from "@/db/queries";
+import { getUserById, listUsers, updateUser } from "@/db/queries";
 import { validRouteId } from "@/lib/api-access";
 import { getAuth } from "@/lib/auth";
 import { ResponseUserDTO } from "@/modules/users/response-user.dto";
@@ -17,6 +17,7 @@ const updateUserSchema = z.object({
   role: z.enum(["ADMIN", "FIELD_MANAGER", "OPERATOR"], {
     message: "Perfil inválido",
   }),
+  active: z.boolean().optional(),
   password: z
     .string()
     .optional()
@@ -24,6 +25,37 @@ const updateUserSchema = z.object({
       message: "A nova senha deve ter no mínimo 8 caracteres",
     }),
 });
+
+const toggleActiveSchema = z.object({
+  active: z.boolean(),
+});
+
+async function validarProtecaoAdmin(
+  authUserId: string,
+  targetUserId: string,
+  nextRole: "ADMIN" | "FIELD_MANAGER" | "OPERATOR",
+  nextActive: boolean,
+): Promise<string | null> {
+  if (authUserId === targetUserId && !nextActive) {
+    return "Você não pode inativar sua própria conta de administrador.";
+  }
+
+  if (authUserId === targetUserId && nextRole !== "ADMIN") {
+    return "Você não pode remover seu próprio perfil de administrador.";
+  }
+
+  if (nextRole !== "ADMIN" || !nextActive) {
+    const allUsers = await listUsers();
+    const otherActiveAdmins = allUsers.filter(
+      (u) => u.id !== targetUserId && u.role === "ADMIN" && u.active,
+    );
+    if (otherActiveAdmins.length === 0) {
+      return "Deve haver pelo menos um administrador ativo no sistema.";
+    }
+  }
+
+  return null;
+}
 
 export async function GET(
   _req: NextRequest,
@@ -85,13 +117,22 @@ export async function PUT(
     );
   }
 
-  const { name, email, role, password } = parsed.data;
+  const existingRow = await getUserById(id);
+  if (!existingRow) {
+    return NextResponse.json({ error: "Usuário não encontrado" }, { status: 404 });
+  }
 
-  if (auth.id === id && role !== "ADMIN") {
-    return NextResponse.json(
-      { error: "Você não pode remover seu próprio perfil de administrador." },
-      { status: 400 },
-    );
+  const { name, email, role, active, password } = parsed.data;
+  const nextActive = active ?? existingRow.active;
+
+  const erroProtecao = await validarProtecaoAdmin(
+    auth.id,
+    id,
+    role,
+    nextActive,
+  );
+  if (erroProtecao) {
+    return NextResponse.json({ error: erroProtecao }, { status: 400 });
   }
 
   let password_hash: string | undefined;
@@ -109,6 +150,7 @@ export async function PUT(
       name,
       email: email.toLowerCase(),
       role,
+      active: nextActive,
       ...(password_hash ? { password_hash } : {}),
     });
   } catch (error) {
@@ -131,6 +173,60 @@ export async function PUT(
   }
 
   const updatedUser = User.fromDB(updatedUserRow);
+  if (!updatedUser) {
+    return NextResponse.json({ error: "Usuário não encontrado" }, { status: 404 });
+  }
+
+  return NextResponse.json(ResponseUserDTO.fromUser(updatedUser), { status: 200 });
+}
+
+export async function PATCH(
+  req: NextRequest,
+  context: RouteContext,
+): Promise<NextResponse> {
+  const auth = await getAuth();
+  if (!auth) {
+    return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
+  }
+  if (auth.role !== "ADMIN") {
+    return NextResponse.json({ error: "Acesso negado" }, { status: 403 });
+  }
+
+  const { id } = await context.params;
+  if (!validRouteId(id)) {
+    return NextResponse.json({ error: "ID de usuário inválido" }, { status: 400 });
+  }
+
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    return NextResponse.json({ error: "JSON malformado" }, { status: 400 });
+  }
+
+  const parsed = toggleActiveSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Status inválido" }, { status: 400 });
+  }
+
+  const existingRow = await getUserById(id);
+  if (!existingRow) {
+    return NextResponse.json({ error: "Usuário não encontrado" }, { status: 404 });
+  }
+
+  const erroProtecao = await validarProtecaoAdmin(
+    auth.id,
+    id,
+    existingRow.role,
+    parsed.data.active,
+  );
+  if (erroProtecao) {
+    return NextResponse.json({ error: erroProtecao }, { status: 400 });
+  }
+
+  const updatedRow = await updateUser(id, { active: parsed.data.active });
+  const updatedUser = User.fromDB(updatedRow);
   if (!updatedUser) {
     return NextResponse.json({ error: "Usuário não encontrado" }, { status: 404 });
   }

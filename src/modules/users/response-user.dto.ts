@@ -5,6 +5,7 @@ export class ResponseUserDTO {
   name: string;
   email: string;
   role: UserRole;
+  active: boolean;
   created_at: Date;
   updated_at: Date;
 
@@ -13,6 +14,7 @@ export class ResponseUserDTO {
     this.name = user.getName();
     this.email = user.getEmail();
     this.role = user.getRole();
+    this.active = user.isActive();
     this.created_at = user.getCreatedAt();
     this.updated_at = user.getUpdatedAt();
   }
