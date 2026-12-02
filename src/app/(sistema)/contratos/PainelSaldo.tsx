@@ -13,9 +13,6 @@ type Props = {
   versao: number; // muda quando os contratos mudam
 };
 
-// saco de 60 kg (RD-003)
-const toneladas = (quantidade: number, unidade: string) => (unidade === "sc" ? (quantidade * 60) / 1000 : quantidade);
-
 export default function PainelSaldo({ safras, carregandoSafras, harvestId, aoMudar, versao }: Props) {
   const { escolheu, consultando, saldo } = useSaldo(harvestId.trim(), versao);
   const comprometido = saldo && saldo.total_harvested > 0 ? Math.min(1, saldo.total_sold / saldo.total_harvested) : 0;
@@ -28,7 +25,7 @@ export default function PainelSaldo({ safras, carregandoSafras, harvestId, aoMud
             Balanço de grãos para venda
           </h2>
           <p className="text-sm text-[#536052]">
-            Só é possível vender o que já foi colhido e ainda não está em contratos confirmados (RD-003).
+            Só é possível vender o que já foi colhido e ainda não está em contratos confirmados (RD-003/RD-004: sem conversão entre sc e t).
           </p>
           <div className="max-w-md">
             <CampoReferencia
@@ -65,9 +62,7 @@ export default function PainelSaldo({ safras, carregandoSafras, harvestId, aoMud
               <p className={`mt-1 text-4xl font-bold ${saldo.available <= 0 ? "text-red-700" : "text-primary"}`}>
                 {formatarNumero(saldo.available, 3)} <span className="text-lg font-semibold">{saldo.unit}</span>
               </p>
-              <p className="mt-2 text-sm">
-                Equivalente: <strong>{formatarNumero(toneladas(saldo.available, saldo.unit), 2)} toneladas</strong>
-              </p>
+              {saldo.outras_unidades && <p className="mt-2 text-sm text-[#536052]">Há registros em outra unidade, que não foram somados (RD-004).</p>}
             </>
           ) : (
             <p className="mt-2 text-sm text-[#536052]">

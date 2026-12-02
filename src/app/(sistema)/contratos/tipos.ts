@@ -22,10 +22,24 @@ export type Contrato = {
 
 // Saldo calculado na tela: colhido (harvest-records) - contratos confirmados (RF-087)
 export type SaldoSafra = {
-  unit: string; // unidade de produção da cultura (sc ou t)
+  unit: string; // unidade do primeiro apontamento (sc ou t)
   total_harvested: number; // total colhido
   total_sold: number; // soma dos contratos confirmados
   available: number; // saldo disponível para venda
+  outras_unidades: boolean; // há volumes em outra unidade, não somados (RD-004)
+};
+
+// GET /api/financial (só o que importa aqui): receita vinculada ao contrato (RF-090)
+export type LancamentoReceita = {
+  id: string;
+  contract_id: string | null;
+  receipt_status: "TO_RECEIVE" | "RECEIVED" | null;
+  received_at: string | null;
+};
+
+export const SITUACAO_RECEITA: Record<"TO_RECEIVE" | "RECEIVED", { texto: string; tom: Tom }> = {
+  TO_RECEIVE: { texto: "A receber", tom: "amarelo" },
+  RECEIVED: { texto: "Recebida", tom: "verde" },
 };
 
 export const SITUACAO_CONTRATO: Record<StatusContrato, { texto: string; tom: Tom }> = {

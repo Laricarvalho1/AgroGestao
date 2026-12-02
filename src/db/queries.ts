@@ -135,11 +135,23 @@ export async function closeServiceOrder(
         .returning()
     )[0];
 
+    // Disponibilidade só volta quando não houver outra OS aberta no equipamento
+    const [outraAberta] = await tx
+      .select({ id: schema.serviceOrdersTable.id })
+      .from(schema.serviceOrdersTable)
+      .where(
+        and(
+          eq(schema.serviceOrdersTable.equipment_id, existingOs.equipment_id),
+          eq(schema.serviceOrdersTable.status, "OPEN"),
+        ),
+      )
+      .limit(1);
+
     const equipment = (
       await tx
         .update(schema.equipmentsTable)
         .set({
-          status: "AVAILABLE",
+          ...(outraAberta ? {} : { status: "AVAILABLE" as const }),
           updated_at: new Date(),
         })
         .where(eq(schema.equipmentsTable.id, existingOs.equipment_id))
@@ -234,6 +246,40 @@ export async function createFinancialEntry(
         })
         .returning()
     )[0];
+  });
+}
+
+export type ReceiveFinancialEntryResult =
+  | { ok: true; row: FinancialEntryDatabaseRow }
+  | { ok: false; reason: "NOT_FOUND" | "NOT_CONTRACT_INCOME" | "ALREADY_RECEIVED" };
+
+// RF-090: atualiza o mesmo lançamento de "A receber" para "Recebida"
+export async function markFinancialEntryReceived(
+  id: string,
+  receivedAt: Date,
+): Promise<ReceiveFinancialEntryResult> {
+  return await db.transaction(async (tx) => {
+    const [entry] = await tx
+      .select()
+      .from(schema.financialEntriesTable)
+      .where(eq(schema.financialEntriesTable.id, id))
+      .for("update");
+
+    if (!entry) return { ok: false, reason: "NOT_FOUND" } as const;
+    if (entry.type !== "INCOME" || !entry.contract_id) {
+      return { ok: false, reason: "NOT_CONTRACT_INCOME" } as const;
+    }
+    if (entry.receipt_status === "RECEIVED") {
+      return { ok: false, reason: "ALREADY_RECEIVED" } as const;
+    }
+
+    const [row] = await tx
+      .update(schema.financialEntriesTable)
+      .set({ receipt_status: "RECEIVED", received_at: receivedAt, updated_at: new Date() })
+      .where(eq(schema.financialEntriesTable.id, id))
+      .returning();
+
+    return { ok: true, row } as const;
   });
 }
 

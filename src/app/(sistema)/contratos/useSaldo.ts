@@ -7,33 +7,27 @@ import { URL_COLHEITAS } from "@/lib/referencias";
 import { isUUID } from "@/lib/uuid";
 import type { Contrato, SaldoSafra } from "./tipos";
 
-const KG_POR_SACA = 60; // RD-003
-
-function converter(valor: number, de: string, para: string) {
-  if (de === para) return valor;
-  return de === "sc" ? (valor * KG_POR_SACA) / 1000 : (valor * 1000) / KG_POR_SACA;
-}
-
 const arredondar = (n: number) => Math.round(n * 1000) / 1000;
 
-// Saldo = total colhido - contratos CONFIRMADOS da safra (RF-087), na unidade do primeiro apontamento.
-// "versao" força nova consulta (ex.: depois de confirmar um contrato).
+// Saldo = colhido - contratos CONFIRMADOS (RF-087), sem converter sc <-> t (RD-004).
+// Usa a unidade do primeiro apontamento; o que estiver em outra unidade não é somado.
 export function calcularSaldo(registros: RegistroColheita[], contratos: Contrato[]): SaldoSafra {
   const ordenados = [...registros].sort((a, b) => a.harvest_date.localeCompare(b.harvest_date));
   const unit = ordenados[0]?.unit ?? "sc";
-  const colhido = registros.reduce((soma, r) => soma + converter(Number(r.volume_harvested), r.unit, unit), 0);
-  const vendido = contratos
-    .filter((c) => c.status === "CONFIRMED")
-    .reduce((soma, c) => soma + converter(c.quantity, c.unit, unit), 0);
+  const confirmados = contratos.filter((c) => c.status === "CONFIRMED");
+  const colhido = registros.filter((r) => r.unit === unit).reduce((soma, r) => soma + Number(r.volume_harvested), 0);
+  const vendido = confirmados.filter((c) => c.unit === unit).reduce((soma, c) => soma + c.quantity, 0);
 
   return {
     unit,
     total_harvested: arredondar(colhido),
     total_sold: arredondar(vendido),
     available: arredondar(colhido - vendido),
+    outras_unidades: registros.some((r) => r.unit !== unit) || confirmados.some((c) => c.unit !== unit),
   };
 }
 
+// "versao" força nova consulta (ex.: depois de confirmar um contrato).
 export function useSaldo(harvestId: string, versao = 0) {
   const [consulta, setConsulta] = useState<{ harvestId: string; saldo: SaldoSafra | null } | null>(null);
 

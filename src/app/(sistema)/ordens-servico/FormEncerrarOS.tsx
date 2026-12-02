@@ -9,7 +9,8 @@ import { useState } from "react";
 import Botao from "@/components/ui/Botao";
 import { CampoReferencia, CampoTexto } from "@/components/ui/Campo";
 import Modal from "@/components/ui/Modal";
-import { formatarMoeda, lerNumero } from "@/lib/formatar";
+import { lerNumero } from "@/lib/formatar";
+import { formatCurrencyBRL } from "@/lib/formatters";
 import { mensagemDoErro, requisitar } from "@/lib/http";
 import type { Opcao } from "@/lib/referencias";
 import { erroNumero, temErros, VALOR_MAXIMO } from "@/lib/validacao";
@@ -111,7 +112,7 @@ export default function FormEncerrarOS({ ordem, nomeEquipamento, safras, carrega
         />
 
         <p className="text-base">
-          Custo total: <strong>{total === null ? "—" : formatarMoeda(total)}</strong>
+          Custo total: <strong>{total === null ? "—" : formatCurrencyBRL(total)}</strong>
         </p>
 
         <p className="text-sm text-amber-900">
