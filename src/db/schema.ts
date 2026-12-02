@@ -275,3 +275,85 @@ export const salesContractsTable = pgTable("sales_contracts", {
   contact: varchar({ length: 150 }),
   cancellation_reason: text(),
 });
+
+export const purchaseOrderStatusEnum = pgEnum("purchase_order_status_enum", [
+  "PENDING",
+  "APPROVED",
+  "RECEIVED",
+  "CANCELLED",
+]);
+
+export type PurchaseOrderStatus =
+  (typeof purchaseOrderStatusEnum.enumValues)[number];
+
+export const suppliersTable = pgTable(
+  "suppliers",
+  {
+    id: uuid().$defaultFn(v7).primaryKey(),
+    name: varchar({ length: 150 }).notNull(),
+    document: varchar({ length: 14 }).notNull(), // CPF (11) ou CNPJ (14) apenas dígitos
+    phone: varchar({ length: 30 }).notNull(),
+    email: varchar({ length: 150 }),
+    contact_name: varchar({ length: 120 }),
+    address: varchar({ length: 255 }),
+    active: boolean().notNull().default(true),
+    created_at: timestamp().notNull().defaultNow(),
+    updated_at: timestamp().notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("suppliers_document_unique").on(t.document)],
+);
+
+export const purchaseOrdersTable = pgTable("purchase_orders", {
+  id: uuid().$defaultFn(v7).primaryKey(),
+  order_number: varchar({ length: 30 }).notNull().unique(),
+  supplier_id: uuid()
+    .notNull()
+    .references(() => suppliersTable.id, { onDelete: "restrict" }),
+  created_by: uuid()
+    .notNull()
+    .references(() => userTable.id, { onDelete: "restrict" }),
+  status: purchaseOrderStatusEnum().notNull().default("PENDING"),
+  order_date: date({ mode: "string" }).notNull(),
+  expected_delivery_date: date({ mode: "string" }),
+  items_subtotal: numeric({ precision: 12, scale: 2, mode: "number" })
+    .notNull()
+    .default(0),
+  additional_cost: numeric({ precision: 12, scale: 2, mode: "number" })
+    .notNull()
+    .default(0),
+  discount_amount: numeric({ precision: 12, scale: 2, mode: "number" })
+    .notNull()
+    .default(0),
+  total_amount: numeric({ precision: 12, scale: 2, mode: "number" })
+    .notNull()
+    .default(0),
+  notes: text(),
+  cancellation_reason: text(),
+  approved_at: timestamp(),
+  received_at: timestamp(),
+  cancelled_at: timestamp(),
+  created_at: timestamp().notNull().defaultNow(),
+  updated_at: timestamp().notNull().defaultNow(),
+});
+
+export const purchaseOrderItemsTable = pgTable(
+  "purchase_order_items",
+  {
+    id: uuid().$defaultFn(v7).primaryKey(),
+    purchase_order_id: uuid()
+      .notNull()
+      .references(() => purchaseOrdersTable.id, { onDelete: "cascade" }),
+    supply_id: uuid()
+      .notNull()
+      .references(() => suppliesTable.id, { onDelete: "restrict" }),
+    quantity: numeric({ precision: 10, scale: 2, mode: "number" }).notNull(),
+    unit_price: numeric({ precision: 14, scale: 4, mode: "number" }).notNull(),
+    total_price: numeric({ precision: 12, scale: 2, mode: "number" }).notNull(),
+    lot_number: varchar({ length: 50 }),
+    expiry_date: date({ mode: "string" }),
+  },
+  (t) => [
+    check("po_item_quantity_positive", sql`${t.quantity} > 0`),
+    check("po_item_unit_price_positive", sql`${t.unit_price} > 0`),
+  ],
+);
