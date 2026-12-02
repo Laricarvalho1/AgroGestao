@@ -233,7 +233,8 @@ export class SalesContractRepository{
                                 harvest_id: contrato.harvest_id,
                                 type: "INCOME",
                                 category: "Venda de produção",
-                                amount: contrato.total_amount
+                                amount: contrato.total_amount,
+                                receipt_status: "TO_RECEIVE"
                         }).returning();
 
                         return receita;

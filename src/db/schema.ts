@@ -175,6 +175,9 @@ export const financialEntriesTable = pgTable("financial_entries", {
   category: varchar({ length: 100 }).notNull(),
   amount: numeric({ precision: 10, scale: 2 }).notNull(),
   entry_date: timestamp().notNull().defaultNow(),
+  // RF-090: situação da receita vinculada a contrato (nula nos demais lançamentos)
+  receipt_status: varchar({ length: 20, enum: ["TO_RECEIVE", "RECEIVED"] }),
+  received_at: timestamp(),
   created_at: timestamp().notNull().defaultNow(),
   updated_at: timestamp().notNull().defaultNow(),
 });

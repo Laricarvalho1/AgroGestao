@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { FiCheck, FiDownload, FiEdit2, FiFileText, FiPlus, FiSearch, FiTrash2, FiXCircle } from "react-icons/fi";
+import { FiCheck, FiDownload, FiEdit2, FiCheckCircle, FiDollarSign, FiFileText, FiPlus, FiSearch, FiTrash2, FiXCircle } from "react-icons/fi";
 import Aviso from "@/components/ui/Aviso";
 import Botao from "@/components/ui/Botao";
 import CartaoIndicador from "@/components/ui/CartaoIndicador";
@@ -13,16 +13,16 @@ import { formatCurrencyBRL, formatDateBR } from "@/lib/formatters";
 import { formatarNumero, formatarPrecoUnitario, idCurto } from "@/lib/formatar";
 import { requisitar } from "@/lib/http";
 import { usePermissoes } from "@/lib/permissoes";
-import { opcoesPropriedades, opcoesSafras, rotuloDe, URL_COLHEITAS, URL_PROPRIEDADES, type Propriedade, type RegistroColheita } from "@/lib/referencias";
+import { opcoesPropriedades, opcoesSafras, rotuloDe, URL_CULTURAS, URL_PROPRIEDADES, URL_SAFRAS, URL_TALHOES, type Cultura, type Propriedade, type Safra, type Talhao } from "@/lib/referencias";
 import { useLista } from "@/lib/useLista";
 import Comprovante from "./Comprovante";
 import FormContrato from "./FormContrato";
 import PainelSaldo from "./PainelSaldo";
-import { SITUACAO_CONTRATO, type Contrato, type StatusContrato } from "./tipos";
+import { SITUACAO_CONTRATO, SITUACAO_RECEITA, type Contrato, type LancamentoReceita, type StatusContrato } from "./tipos";
 
 type Acao =
     | { tipo: "form"; contrato: Contrato | null }
-    | { tipo: "confirmar" | "cancelar" | "excluir" | "comprovante"; contrato: Contrato };
+    | { tipo: "confirmar" | "cancelar" | "excluir" | "comprovante" | "receita" | "receber"; contrato: Contrato };
 
 const POR_PAGINA = 8;
 const ESTILO_FILTRO = "min-h-11 rounded-lg border border-[#bdc7b9] bg-white px-3 py-2 text-base md:min-h-9";
@@ -35,8 +35,11 @@ export default function PaginaContratos() {
 
 function Contratos() {
   const contratos = useLista<Contrato>("/api/sales-contracts");
+  const lancamentos = useLista<LancamentoReceita>("/api/financial");
   const propriedades = useLista<Propriedade>(URL_PROPRIEDADES);
-  const colheitas = useLista<RegistroColheita>(URL_COLHEITAS);
+  const safras = useLista<Safra>(URL_SAFRAS);
+  const culturas = useLista<Cultura>(URL_CULTURAS);
+  const talhoes = useLista<Talhao>(URL_TALHOES);
 
   const [safraSaldo, setSafraSaldo] = useState("");
   const [busca, setBusca] = useState("");
@@ -51,7 +54,8 @@ function Contratos() {
   const [acao, setAcao] = useState<Acao | null>(null);
 
   const opcoesProp = opcoesPropriedades(propriedades.dados);
-  const opcoesSafra = opcoesSafras(colheitas.dados);
+  const opcoesSafra = opcoesSafras(safras.dados, culturas.dados, talhoes.dados);
+  const carregandoSafras = safras.carregando || culturas.carregando || talhoes.carregando;
 
   const periodoInvalido = de !== "" && ate !== "" && de > ate;
   const termo = busca.trim().toLowerCase();
@@ -75,6 +79,7 @@ function Contratos() {
   const doStatus = (s: StatusContrato) => contratos.dados.filter((c) => c.status === s);
   const soma = (lista: Contrato[]) => lista.reduce((total, c) => total + c.total_amount, 0);
 
+  const receitaDe = (c: Contrato) => lancamentos.dados.find((l) => l.contract_id === c.id);
   const nome = (c: Contrato) => `#${idCurto(c.id)} (${c.buyer})`;
   const origem = (c: Contrato) => [rotuloDe(opcoesSafra, c.harvest_id), rotuloDe(opcoesProp, c.property_id)].filter(Boolean).join(" · ");
 
@@ -91,10 +96,11 @@ function Contratos() {
     setAcao(null);
     setAviso({ tipo: "sucesso", texto: mensagem });
     contratos.recarregar();
+    lancamentos.recarregar();
     setVersaoSaldo((v) => v + 1);
   }
 
-  async function executar(url: string, metodo: "POST" | "DELETE", mensagem: string, corpo?: unknown) {
+  async function executar(url: string, metodo: "POST" | "PATCH" | "DELETE", mensagem: string, corpo?: unknown) {
     await requisitar(url, { metodo, corpo });
     finalizar(mensagem);
   }
@@ -102,7 +108,7 @@ function Contratos() {
   function exportar() {
     baixarCsv(
         "contratos-de-venda.csv",
-        ["Contrato", "Data", "Comprador", "CPF/CNPJ", "Quantidade", "Unidade", "Preço unitário", "Valor total", "Condição de pagamento", "Situação"],
+        ["Contrato", "Data", "Comprador", "CPF/CNPJ", "Quantidade", "Unidade", "Preço unitário", "Valor total", "Condição de pagamento", "Situação", "Receita"],
         filtrados.map((c) => [
           idCurto(c.id),
           formatDateBR(c.contract_date),
@@ -114,7 +120,20 @@ function Contratos() {
           c.total_amount,
           c.payment_terms,
           SITUACAO_CONTRATO[c.status].texto,
+          receitaDe(c)?.receipt_status ? SITUACAO_RECEITA[receitaDe(c)!.receipt_status!].texto : "",
         ]),
+    );
+  }
+
+  function selaReceita(c: Contrato) {
+    const l = receitaDe(c);
+    if (!l?.receipt_status) return null;
+    const { texto, tom } = SITUACAO_RECEITA[l.receipt_status];
+    return (
+        <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-[#536052]">
+          Receita: <Selo tom={tom} texto={texto} />
+          {l.received_at && <span>em {formatDateBR(l.received_at)}</span>}
+        </span>
     );
   }
 
@@ -141,6 +160,16 @@ function Contratos() {
           {pendente && (
               <Botao variante="perigo" onClick={() => setAcao({ tipo: "excluir", contrato: c })} aria-label={`Excluir contrato ${nome(c)}`}>
                 <FiTrash2 aria-hidden="true" /> Excluir
+              </Botao>
+          )}
+          {c.status === "CONFIRMED" && !receitaDe(c) && !lancamentos.carregando && (
+              <Botao onClick={() => setAcao({ tipo: "receita", contrato: c })} aria-label={`Lançar receita do contrato ${nome(c)}`}>
+                <FiDollarSign aria-hidden="true" /> Lançar receita
+              </Botao>
+          )}
+          {receitaDe(c)?.receipt_status === "TO_RECEIVE" && (
+              <Botao onClick={() => setAcao({ tipo: "receber", contrato: c })} aria-label={`Registrar recebimento do contrato ${nome(c)}`}>
+                <FiCheckCircle aria-hidden="true" /> Registrar recebimento
               </Botao>
           )}
           {c.status === "CONFIRMED" && (
@@ -171,7 +200,7 @@ function Contratos() {
             </Aviso>
         )}
 
-        <PainelSaldo safras={opcoesSafra} carregandoSafras={colheitas.carregando} harvestId={safraSaldo} aoMudar={setSafraSaldo} versao={versaoSaldo} />
+        <PainelSaldo safras={opcoesSafra} carregandoSafras={carregandoSafras} harvestId={safraSaldo} aoMudar={setSafraSaldo} versao={versaoSaldo} />
 
         <section aria-label="Indicadores" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <CartaoIndicador titulo="Receita contratada" valor={carregou ? formatCurrencyBRL(soma(doStatus("CONFIRMED"))) : "—"} detalhe="Contratos confirmados" />
@@ -296,6 +325,7 @@ function Contratos() {
                           <td className="px-4 py-3 whitespace-nowrap">{formatDateBR(c.contract_date)}</td>
                           <td className="px-4 py-3">
                             <Selo {...SITUACAO_CONTRATO[c.status]} />
+                            {selaReceita(c)}
                             {c.status === "CANCELLED" && c.cancellation_reason && (
                                 <span className="mt-1 block max-w-48 text-xs break-words text-[#536052]">Motivo: {c.cancellation_reason}</span>
                             )}
@@ -315,7 +345,10 @@ function Contratos() {
                             <p className="font-semibold break-words">{c.buyer}</p>
                             <p className="text-sm text-[#536052]">#{idCurto(c.id)} · {formatDateBR(c.contract_date)}</p>
                           </div>
-                          <Selo {...SITUACAO_CONTRATO[c.status]} />
+                          <div className="flex flex-col items-end gap-1">
+                            <Selo {...SITUACAO_CONTRATO[c.status]} />
+                            {selaReceita(c)}
+                          </div>
                         </div>
                         <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
                           <div><dt className="text-xs text-[#536052]">Quantidade</dt><dd>{formatarNumero(c.quantity, 3)} {c.unit}</dd></div>
@@ -351,7 +384,7 @@ function Contratos() {
                 propriedades={opcoesProp}
                 carregandoPropriedades={propriedades.carregando}
                 safras={opcoesSafra}
-                carregandoSafras={colheitas.carregando}
+                carregandoSafras={carregandoSafras}
                 safraInicial={safraSaldo}
                 aoCancelar={() => setAcao(null)}
                 aoSalvar={finalizar}
@@ -384,6 +417,24 @@ function Contratos() {
                 textoConfirmar="Excluir"
                 perigo
                 aoConfirmar={() => executar(`/api/sales-contracts/${acao.contrato.id}`, "DELETE", `Contrato ${nome(acao.contrato)} excluído.`)}
+                aoCancelar={() => setAcao(null)}
+            />
+        )}
+        {acao?.tipo === "receita" && (
+            <Confirmar
+                titulo="Lançar receita"
+                mensagem={`Lançar no financeiro a receita de ${formatCurrencyBRL(acao.contrato.total_amount)} do contrato ${nome(acao.contrato)}? Cada contrato só pode gerar um lançamento.`}
+                textoConfirmar="Lançar receita"
+                aoConfirmar={() => executar("/api/financial", "POST", `Receita do contrato ${nome(acao.contrato)} lançada no financeiro.`, { contract_id: acao.contrato.id })}
+                aoCancelar={() => setAcao(null)}
+            />
+        )}
+        {acao?.tipo === "receber" && (
+            <Confirmar
+                titulo="Registrar recebimento"
+                mensagem={`Confirmar que o valor de ${formatCurrencyBRL(acao.contrato.total_amount)} do contrato ${nome(acao.contrato)} foi recebido? A mesma receita será atualizada para Recebida, com a data de hoje.`}
+                textoConfirmar="Registrar recebimento"
+                aoConfirmar={() => executar(`/api/financial/${receitaDe(acao.contrato)?.id}/receive`, "PATCH", `Recebimento do contrato ${nome(acao.contrato)} registrado.`, {})}
                 aoCancelar={() => setAcao(null)}
             />
         )}

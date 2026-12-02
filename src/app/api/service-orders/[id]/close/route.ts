@@ -1,5 +1,5 @@
 import { closeServiceOrder } from "@/db/queries";
-import { requireAdmin } from "@/lib/auth";
+import { getAuth, hasRole } from "@/lib/auth";
 import {CloseServiceOrderDTO,closeServiceOrderSchema,} from "@/modules/service-orders/close-service-order.dto";
 import { ResponseServiceOrderDTO } from "@/modules/service-orders/response-service-order.dto";
 import { ServiceOrder } from "@/modules/service-orders/service-order.entity";
@@ -7,9 +7,13 @@ import { NextRequest, NextResponse } from "next/server";
 
 export async function PATCH(req: NextRequest,{ params }: { params: Promise<{ id: string }> },): Promise<NextResponse> {
 
-  const admin = await requireAdmin();
+  const auth = await getAuth();
 
-  if (!admin) {
+  if (!auth) {
+    return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
+  }
+
+  if (!hasRole(auth.role, "ADMIN")) {
     return NextResponse.json({ error: "Acesso negado" }, { status: 403 });
   }
 

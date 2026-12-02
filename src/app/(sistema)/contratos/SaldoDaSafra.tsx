@@ -43,6 +43,7 @@ export default function PainelSaldoForm({
         {formatarNumero(saldo.total_sold, 3)} {saldo.unit}
         {semSaldo && " · Sem saldo para novas vendas."}
       </p>
+      {saldo.outras_unidades && <p className="mt-1 text-xs">Há registros em outra unidade, que não foram somados (RD-004).</p>}
     </div>
   );
 }

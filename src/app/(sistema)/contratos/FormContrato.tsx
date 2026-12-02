@@ -70,6 +70,7 @@ export default function FormContrato({
   const [enviando, setEnviando] = useState(false);
   const [erroEnvio, setErroEnvio] = useState("");
 
+  const safrasDaPropriedade = dados.property_id ? safras.filter((s) => s.grupo === dados.property_id) : safras;
   const harvestId = dados.harvest_id.trim();
   const { escolheu, consultando, saldo } = useSaldo(harvestId);
 
@@ -165,14 +166,20 @@ export default function FormContrato({
             opcoes={propriedades}
             carregando={carregandoPropriedades}
             valor={dados.property_id}
-            aoMudar={(valor) => setDados((antigo) => ({ ...antigo, property_id: valor }))}
+            aoMudar={(valor) =>
+              setDados((antigo) => ({
+                ...antigo,
+                property_id: valor,
+                harvest_id: safras.some((s) => s.id === antigo.harvest_id && s.grupo === valor) ? antigo.harvest_id : "",
+              }))
+            }
             erro={erros.property_id}
           />
           <CampoReferencia
             id="harvest_id"
             rotulo="Safra"
             obrigatorio
-            opcoes={safras}
+            opcoes={safrasDaPropriedade}
             carregando={carregandoSafras}
             valor={dados.harvest_id}
             aoMudar={(valor) => setDados((antigo) => ({ ...antigo, harvest_id: valor }))}

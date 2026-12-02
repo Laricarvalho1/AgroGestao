@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { FinancialEntry, FinancialEntryType } from "./financial-entry.entity";
+import { FinancialEntry, FinancialEntryType, ReceiptStatus } from "./financial-entry.entity";
 import { moneyAmountSchema } from "../shared/money.schema";
 
 export const createFinancialEntrySchema = z.object({
@@ -12,6 +12,10 @@ export const createFinancialEntrySchema = z.object({
     "Valor deve ser maior que zero",
   ),
   entry_date: z.coerce.date().optional(),
+});
+
+export const receiveFinancialEntrySchema = z.object({
+  received_at: z.coerce.date().optional(),
 });
 
 export const updateFinancialEntrySchema = createFinancialEntrySchema.partial();
@@ -38,6 +42,9 @@ export class ResponseFinancialEntryDTO {
   id: string;
   property_id: string;
   harvest_id: string | null;
+  contract_id: string | null;
+  receipt_status: ReceiptStatus | null;
+  received_at: Date | null;
   type: FinancialEntryType;
   category: string;
   amount: number;
@@ -49,6 +56,9 @@ export class ResponseFinancialEntryDTO {
     this.id = entry.id;
     this.property_id = entry.property_id;
     this.harvest_id = entry.harvest_id;
+    this.contract_id = entry.contract_id;
+    this.receipt_status = entry.receipt_status;
+    this.received_at = entry.received_at;
     this.type = entry.type;
     this.category = entry.category;
     this.amount = entry.amount;
