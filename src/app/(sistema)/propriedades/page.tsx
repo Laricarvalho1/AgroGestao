@@ -12,6 +12,17 @@ export default function Propriedades() {
   const [propriedades, setPropriedades] = useState<Property[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
+  const [busca, setBusca] = useState("");
+
+  // Ignora maiúsculas e acentos: "sao" encontra "São José"
+  function normalizar(texto: string | null | undefined) {
+    return (texto ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  }
+
+  // Busca pelo nome ou pela localização (RI-007)
+  const propriedadesFiltradas = propriedades.filter(
+    (p) => normalizar(p.name).includes(normalizar(busca)) || normalizar(p.location).includes(normalizar(busca)),
+  );
 
   // Busca as propriedades quando a tela abre
   useEffect(() => {
@@ -46,6 +57,16 @@ export default function Propriedades() {
       </div>
 
       {carregando && <p className="text-neutral-500">Carregando...</p>}
+
+        <input
+        type="search"
+        aria-label="Buscar propriedade"
+        placeholder="Buscar por nome ou localização..."
+        className="mb-6 w-full rounded-lg border border-neutral-200 bg-white px-3 py-3 text-base md:w-80"
+        value={busca}
+        onChange={(e) => setBusca(e.target.value)}
+      />
+
       {erro && <p className="mb-4 rounded-lg bg-red-50 p-3 text-red-700">{erro}</p>}
 
       {!carregando && !erro && propriedades.length === 0 && (
@@ -55,8 +76,14 @@ export default function Propriedades() {
         </div>
       )}
 
+      {!carregando && propriedades.length > 0 && propriedadesFiltradas.length === 0 && (
+        <p className="rounded-2xl border border-neutral-200 bg-white p-8 text-center text-neutral-500">
+          Nenhuma propriedade encontrada para "{busca}".
+        </p>
+      )}
+
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {propriedades.map((p) => (
+        {propriedadesFiltradas.map((p) => (
           <div key={p.id} className="rounded-2xl border border-neutral-200 border-t-4 border-t-primary bg-white p-4">
             <h2 className="text-lg font-semibold">{p.name}</h2>
             <p className="text-neutral-500">{p.location}</p>

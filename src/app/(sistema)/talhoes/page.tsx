@@ -14,6 +14,12 @@ export default function Talhoes() {
   const [propriedades, setPropriedades] = useState<Property[]>([]);
   const [filtro, setFiltro] = useState(""); // "" = todas as propriedades
   const [erro, setErro] = useState("");
+  const [busca, setBusca] = useState("");
+
+  // Ignora maiúsculas e acentos
+  function normalizar(texto: string) {
+    return texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  }
 
   useEffect(() => {
     Promise.all([listPlots(), listProperties()])
@@ -31,8 +37,11 @@ export default function Talhoes() {
     return propriedades.find((p) => p.id === id)?.name ?? "—";
   }
 
-  const talhoesFiltrados = filtro ? talhoes.filter((t) => t.property_id === filtro) : talhoes;
-
+  // Filtra pela propriedade escolhida E pelo nome digitado (RI-007)
+  const talhoesFiltrados = talhoes.filter(
+    (t) => (!filtro || t.property_id === filtro) && normalizar(t.name).includes(normalizar(busca)),
+  );
+  
   return (
     <div>
       <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
@@ -47,18 +56,30 @@ export default function Talhoes() {
 
       {erro && <p className="mb-4 rounded-lg bg-red-50 p-3 text-red-700">{erro}</p>}
 
-      <select
-        className="mb-6 w-full rounded-lg border border-neutral-200 bg-white px-3 py-3 text-base md:w-80"
-        value={filtro}
-        onChange={(e) => setFiltro(e.target.value)}
-      >
-        <option value="">Todas as propriedades</option>
-        {propriedades.map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.name}
-          </option>
-        ))}
-      </select>
+      {/* Busca e filtro no topo (RI-007): lado a lado no computador, um embaixo do outro no celular */}
+      <div className="mb-6 flex flex-col gap-3 md:flex-row">
+        <input
+          type="search"
+          aria-label="Buscar talhão"
+          placeholder="Buscar talhão pelo nome..."
+          className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-3 text-base md:w-80"
+          value={busca}
+          onChange={(e) => setBusca(e.target.value)}
+        />
+        <select
+          aria-label="Filtrar por propriedade"
+          className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-3 text-base md:w-80"
+          value={filtro}
+          onChange={(e) => setFiltro(e.target.value)}
+        >
+          <option value="">Todas as propriedades</option>
+          {propriedades.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      </div>
 
       {talhoesFiltrados.length === 0 && (
         <div className="rounded-2xl border border-neutral-200 bg-white p-8 text-center">
