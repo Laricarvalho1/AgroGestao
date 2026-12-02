@@ -11,6 +11,7 @@ import {
   MdHome,
   MdInventory,
   MdMap,
+  MdPeople,
   MdAttachMoney,
   MdShoppingCart,
 } from "react-icons/md";
@@ -37,6 +38,7 @@ export const MENUS: Record<Perfil, ItemMenu[]> = {
     { rotulo: "Contratos/Vendas", href: "/contratos", icone: MdHandshake },
     { rotulo: "Financeiro", href: "/financeiro", icone: MdAttachMoney },
     { rotulo: "DRE Operacional", href: "/dre", icone: MdBarChart },
+    { rotulo: "Usuários", href: "/usuarios", icone: MdPeople },
   ],
   
   gerente: [

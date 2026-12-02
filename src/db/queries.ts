@@ -65,6 +65,13 @@ export async function getUserByEmail(
   )[0];
 }
 
+export async function listUsers(): Promise<UserDatabaseRow[]> {
+  return await db
+    .select()
+    .from(schema.userTable)
+    .orderBy(asc(schema.userTable.name));
+}
+
 export async function closeServiceOrder(
   osId: string,
   dto: CloseServiceOrderDTO,
