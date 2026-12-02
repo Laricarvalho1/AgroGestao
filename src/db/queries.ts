@@ -1,6 +1,7 @@
 import { db, Executor } from "./db";
 import { asc, desc, eq, gt, gte, ilike, and, inArray, isNotNull, isNull, lte, sql, DrizzleQueryError } from "drizzle-orm";
 
+import { isHarvestClosedOrArchived } from "@/modules/financial/harvest-lock";
 import * as schema from "./schema";
 import { UserDatabaseRow } from "@/modules/users/user.entity";
 import { RegisterUserDTO } from "@/modules/users/register-user.dto";
@@ -130,22 +131,69 @@ export async function listFinancialEntries(): Promise<
     .orderBy(desc(schema.financialEntriesTable.entry_date));
 }
 
+async function assertHarvestAllowsFinancialMutation(
+  executor: Executor,
+  harvestId: string | null | undefined,
+): Promise<void> {
+  if (!harvestId) return;
+
+  const harvest = (
+    await executor
+      .select({
+        id: schema.harvestsTable.id,
+        status: schema.harvestsTable.status,
+      })
+      .from(schema.harvestsTable)
+      .where(eq(schema.harvestsTable.id, harvestId))
+      .limit(1)
+  )[0];
+
+  if (!harvest) {
+    throw new Error("HARVEST_NOT_FOUND");
+  }
+
+  if (isHarvestClosedOrArchived(harvest.status)) {
+    throw new Error("HARVEST_LOCKED");
+  }
+}
+
+export async function assertContractAllowsFinancialMutation(
+  contractId: string,
+): Promise<void> {
+  const contract = (
+    await db
+      .select({
+        harvest_id: schema.salesContractsTable.harvest_id,
+      })
+      .from(schema.salesContractsTable)
+      .where(eq(schema.salesContractsTable.id, contractId))
+      .limit(1)
+  )[0];
+
+  if (!contract) return;
+  await assertHarvestAllowsFinancialMutation(db, contract.harvest_id);
+}
+
 export async function createFinancialEntry(
   dto: CreateFinancialEntryDTO,
 ): Promise<FinancialEntryDatabaseRow> {
-  return (
-    await db
-      .insert(schema.financialEntriesTable)
-      .values({
-        property_id: dto.property_id,
-        harvest_id: dto.harvest_id,
-        type: dto.type,
-        category: dto.category,
-        amount: dto.amount.toFixed(2),
-        entry_date: dto.entry_date,
-      })
-      .returning()
-  )[0];
+  return await db.transaction(async (tx) => {
+    await assertHarvestAllowsFinancialMutation(tx, dto.harvest_id);
+
+    return (
+      await tx
+        .insert(schema.financialEntriesTable)
+        .values({
+          property_id: dto.property_id,
+          harvest_id: dto.harvest_id,
+          type: dto.type,
+          category: dto.category,
+          amount: dto.amount.toFixed(2),
+          entry_date: dto.entry_date,
+        })
+        .returning()
+    )[0];
+  });
 }
 
 export async function updateFinancialEntry(
@@ -159,31 +207,76 @@ export async function updateFinancialEntry(
     entry_date: Date;
   }>,
 ): Promise<FinancialEntryDatabaseRow | undefined> {
-  return (
-    await db
-      .update(schema.financialEntriesTable)
-      .set({
-        property_id: data.property_id,
-        harvest_id: data.harvest_id,
-        type: data.type,
-        category: data.category,
-        amount: data.amount !== undefined ? data.amount.toFixed(2) : undefined,
-        entry_date: data.entry_date,
-        updated_at: new Date(),
-      })
-      .where(eq(schema.financialEntriesTable.id, id))
-      .returning()
-  )[0];
+  return await db.transaction(async (tx) => {
+    const existing = (
+      await tx
+        .select()
+        .from(schema.financialEntriesTable)
+        .where(eq(schema.financialEntriesTable.id, id))
+        .limit(1)
+    )[0];
+
+    if (!existing) {
+      return undefined;
+    }
+
+    // Bloqueia edição se o lançamento já pertence a uma safra Concluída ou Arquivada
+    await assertHarvestAllowsFinancialMutation(tx, existing.harvest_id);
+
+    // Bloqueia vinculação a uma nova safra Concluída ou Arquivada
+    if (
+      data.harvest_id !== undefined &&
+      data.harvest_id !== existing.harvest_id
+    ) {
+      await assertHarvestAllowsFinancialMutation(tx, data.harvest_id);
+    }
+
+    return (
+      await tx
+        .update(schema.financialEntriesTable)
+        .set({
+          property_id: data.property_id,
+          harvest_id: data.harvest_id,
+          type: data.type,
+          category: data.category,
+          amount:
+            data.amount !== undefined ? data.amount.toFixed(2) : undefined,
+          entry_date: data.entry_date,
+          updated_at: new Date(),
+        })
+        .where(eq(schema.financialEntriesTable.id, id))
+        .returning()
+    )[0];
+  });
 }
 
 export async function deleteFinancialEntry(id: string): Promise<boolean> {
-  const deleted = await db
-    .delete(schema.financialEntriesTable)
-    .where(eq(schema.financialEntriesTable.id, id))
-    .returning();
-  return deleted.length > 0;
-}
+  return await db.transaction(async (tx) => {
+    const existing = (
+      await tx
+        .select({
+          id: schema.financialEntriesTable.id,
+          harvest_id: schema.financialEntriesTable.harvest_id,
+        })
+        .from(schema.financialEntriesTable)
+        .where(eq(schema.financialEntriesTable.id, id))
+        .limit(1)
+    )[0];
 
+    if (!existing) {
+      return false;
+    }
+
+    await assertHarvestAllowsFinancialMutation(tx, existing.harvest_id);
+
+    const deleted = await tx
+      .delete(schema.financialEntriesTable)
+      .where(eq(schema.financialEntriesTable.id, id))
+      .returning();
+
+    return deleted.length > 0;
+  });
+}
 // 1-Registrar Apontamento de Colheita e calcular rendimento
 export async function createHarvestRecord(dto: CreateHarvestRecordDTO) {
   return await db.transaction(async (tx) => {
