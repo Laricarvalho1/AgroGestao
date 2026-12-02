@@ -10,6 +10,7 @@ import { AcaoSafra, changeHarvestStatus, listHarvests } from "@/lib/harvests-api
 import { listPlots } from "@/lib/plots-api";
 import { listProperties } from "@/lib/properties-api";
 import { useProfile } from "@/components/ProfileProvider";
+import Confirmar from "@/components/ui/Confirmar";
 import { CULTURAS, Harvest, HarvestStatus, NOME_STATUS } from "@/modules/harvests/harvest.entity";
 import { Plot } from "@/modules/plots/plot.entity";
 import { Property } from "@/modules/properties/property.entity";
@@ -42,6 +43,9 @@ export default function Safras() {
   const [filtro, setFiltro] = useState<HarvestStatus | "TODAS">("TODAS");
   const [erro, setErro] = useState("");
 
+  // Ação que está esperando o usuário confirmar (null = janela fechada)
+  const [pendente, setPendente] = useState<{ safra: Harvest; acao: AcaoSafra } | null>(null);
+
   const ehAdmin = useProfile() === "administrador";
 
   async function carregar() {
@@ -72,14 +76,24 @@ export default function Safras() {
     return []; // CANCELED: nenhuma ação
   }
 
-  async function executar(safra: Harvest, acao: AcaoSafra) {
-    if (!window.confirm(`Deseja ${ROTULO_ACAO[acao].toLowerCase()} esta safra?`)) return;
-    try {
-      await changeHarvestStatus(safra.id, acao);
-      carregar(); // recarrega a lista com o novo status
-    } catch (e) {
-      window.alert(e instanceof Error ? e.message : "Erro ao mudar o status.");
-    }
+  // Ao clicar no botão: só abre a janela de confirmação (RI-008)
+  function executar(safra: Harvest, acao: AcaoSafra) {
+    setPendente({ safra, acao });
+  }
+
+  // Ao confirmar na janela: muda o status de verdade.
+  // Se a API recusar, o Confirmar mostra o erro dentro da janela.
+  async function confirmarAcao() {
+    if (!pendente) return;
+    await changeHarvestStatus(pendente.safra.id, pendente.acao);
+    setPendente(null);
+    carregar(); // recarrega a lista com o novo status
+  }
+
+  // Nome da safra para aparecer na janela (ex.: "Soja · Talhão 01")
+  function nomeDaSafra(safra: Harvest) {
+    const talhao = talhoes.find((t) => t.id === safra.plot_id);
+    return `${safra.crop} · ${talhao?.name ?? "Talhão"}`;
   }
 
   const safrasFiltradas = filtro === "TODAS" ? safras : safras.filter((s) => s.status === filtro);
@@ -167,6 +181,19 @@ export default function Safras() {
           );
         })}
       </div>
+
+      {/* Janela de confirmação (RI-008) */}
+      {pendente && (
+        <Confirmar
+          titulo={`${ROTULO_ACAO[pendente.acao]} safra`}
+          mensagem={`Deseja ${ROTULO_ACAO[pendente.acao].toLowerCase()} a safra ${nomeDaSafra(pendente.safra)}?`}
+          textoConfirmar={ROTULO_ACAO[pendente.acao]}
+          perigo={pendente.acao === "cancelar"}
+          aoConfirmar={confirmarAcao}
+          aoCancelar={() => setPendente(null)}
+        />
+      )}
+      
     </div>
   );
 }
