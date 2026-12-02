@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import SemAcesso from "@/components/ui/SemAcesso";
 import type { UserRole } from "@/modules/users/user.entity";
 
@@ -10,6 +10,7 @@ interface UsuarioItem {
   email: string;
   role: UserRole;
   created_at: string;
+  updated_at?: string;
 }
 
 const ROTULOS_PERFIL: Record<UserRole, string> = {
@@ -32,10 +33,24 @@ export default function UsuariosPage() {
   const [erro, setErro] = useState<string | null>(null);
   const [sucesso, setSucesso] = useState<string | null>(null);
 
+  // Estados do formulário de cadastro
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<UserRole>("OPERATOR");
+
+  // Estados de filtro da listagem
+  const [busca, setBusca] = useState("");
+  const [filtroPerfil, setFiltroPerfil] = useState<"ALL" | UserRole>("ALL");
+
+  // Estados do modal de edição
+  const [editando, setEditando] = useState<UsuarioItem | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editEmail, setEditEmail] = useState("");
+  const [editRole, setEditRole] = useState<UserRole>("OPERATOR");
+  const [editPassword, setEditPassword] = useState("");
+  const [salvandoEdicao, setSalvandoEdicao] = useState(false);
+  const [erroEdicao, setErroEdicao] = useState<string | null>(null);
 
   async function carregarUsuarios() {
     try {
@@ -65,6 +80,19 @@ export default function UsuariosPage() {
   useEffect(() => {
     carregarUsuarios();
   }, []);
+
+  const usuariosFiltrados = useMemo(() => {
+    const termo = busca.trim().toLowerCase();
+    return usuarios.filter((u) => {
+      const correspondePerfil =
+        filtroPerfil === "ALL" || u.role === filtroPerfil;
+      const correspondeTexto =
+        !termo ||
+        u.name.toLowerCase().includes(termo) ||
+        u.email.toLowerCase().includes(termo);
+      return correspondePerfil && correspondeTexto;
+    });
+  }, [usuarios, busca, filtroPerfil]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -104,6 +132,78 @@ export default function UsuariosPage() {
     }
   }
 
+  function abrirEdicao(usuario: UsuarioItem) {
+    setEditando(usuario);
+    setEditName(usuario.name);
+    setEditEmail(usuario.email);
+    setEditRole(usuario.role);
+    setEditPassword("");
+    setErroEdicao(null);
+    setSucesso(null);
+  }
+
+  function fecharEdicao() {
+    setEditando(null);
+    setEditPassword("");
+    setErroEdicao(null);
+  }
+
+  async function handleSalvarEdicao(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editando) return;
+
+    setErroEdicao(null);
+    setSalvandoEdicao(true);
+
+    try {
+      const payload: {
+        name: string;
+        email: string;
+        role: UserRole;
+        password?: string;
+      } = {
+        name: editName,
+        email: editEmail,
+        role: editRole,
+      };
+
+      if (editPassword.trim().length > 0) {
+        payload.password = editPassword;
+      }
+
+      const res = await fetch(`/api/users/${editando.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      if (res.status === 401 || res.status === 403) {
+        fecharEdicao();
+        setAcessoNegado(true);
+        return;
+      }
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Erro ao atualizar usuário.");
+      }
+
+      setUsuarios((prev) =>
+        prev
+          .map((item) => (item.id === data.id ? data : item))
+          .sort((a, b) => a.name.localeCompare(b.name, "pt-BR")),
+      );
+      fecharEdicao();
+      setSucesso("Dados do usuário atualizados com sucesso.");
+    } catch (err) {
+      setErroEdicao(
+        err instanceof Error ? err.message : "Erro ao atualizar usuário.",
+      );
+    } finally {
+      setSalvandoEdicao(false);
+    }
+  }
+
   if (carregando) {
     return (
       <div className="mx-auto max-w-5xl py-12 text-center text-sm text-neutral-500">
@@ -113,18 +213,25 @@ export default function UsuariosPage() {
   }
 
   if (acessoNegado) {
-  return <SemAcesso tela="a gestão de usuários" />;
-}
+    return <SemAcesso tela="a gestão de usuários" />;
+  }
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-neutral-900">Usuários</h1>
         <p className="text-sm text-neutral-600">
-          Cadastre e gerencie os acessos de administradores, gerentes e operadores de campo.
+          Cadastre, consulte e edite os dados e perfis de acesso da equipe.
         </p>
       </div>
 
+      {sucesso && (
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+          {sucesso}
+        </div>
+      )}
+
+      {/* Formulário de Cadastro */}
       <form
         onSubmit={handleSubmit}
         autoComplete="off"
@@ -135,12 +242,6 @@ export default function UsuariosPage() {
         {erro && (
           <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
             {erro}
-          </div>
-        )}
-
-        {sucesso && (
-          <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
-            {sucesso}
           </div>
         )}
 
@@ -223,44 +324,202 @@ export default function UsuariosPage() {
         </div>
       </form>
 
-      <div className="overflow-x-auto rounded-xl border border-neutral-200 bg-white shadow-sm">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b border-neutral-200 bg-neutral-50 text-neutral-600">
-            <tr>
-              <th className="px-4 py-3 font-medium">Nome</th>
-              <th className="px-4 py-3 font-medium">E-mail</th>
-              <th className="px-4 py-3 font-medium">Perfil</th>
-              <th className="px-4 py-3 font-medium">Cadastrado em</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-neutral-100">
-            {usuarios.length === 0 ? (
+      {/* Listagem e Filtros */}
+      <div className="space-y-4 rounded-xl border border-neutral-200 bg-white p-6 shadow-sm">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-lg font-semibold text-neutral-800">
+              Usuários Cadastrados
+            </h2>
+            <p className="text-xs text-neutral-500">
+              Exibindo {usuariosFiltrados.length} de {usuarios.length} usuários
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <input
+              type="text"
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+              placeholder="Buscar por nome ou e-mail..."
+              className="rounded-lg border border-neutral-300 px-3 py-1.5 text-sm outline-none focus:border-emerald-700"
+            />
+            <select
+              value={filtroPerfil}
+              onChange={(e) =>
+                setFiltroPerfil(e.target.value as "ALL" | UserRole)
+              }
+              className="rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-sm outline-none focus:border-emerald-700"
+            >
+              <option value="ALL">Todos os perfis</option>
+              <option value="ADMIN">Admin</option>
+              <option value="FIELD_MANAGER">Gerente de Campo</option>
+              <option value="OPERATOR">Operador de Campo</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto rounded-lg border border-neutral-200">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-neutral-200 bg-neutral-50 text-neutral-600">
               <tr>
-                <td colSpan={4} className="px-4 py-6 text-center text-neutral-500">
-                  Nenhum usuário cadastrado.
-                </td>
+                <th className="px-4 py-3 font-medium">Nome</th>
+                <th className="px-4 py-3 font-medium">E-mail</th>
+                <th className="px-4 py-3 font-medium">Perfil</th>
+                <th className="px-4 py-3 font-medium">Cadastrado em</th>
+                <th className="px-4 py-3 text-right font-medium">Ações</th>
               </tr>
-            ) : (
-              usuarios.map((u) => (
-                <tr key={u.id}>
-                  <td className="px-4 py-3 font-medium text-neutral-900">{u.name}</td>
-                  <td className="px-4 py-3 text-neutral-600">{u.email}</td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={`rounded-full px-2.5 py-1 text-xs font-medium ${CORES_PERFIL[u.role]}`}
-                    >
-                      {ROTULOS_PERFIL[u.role]}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-neutral-500">
-                    {new Date(u.created_at).toLocaleDateString("pt-BR")}
+            </thead>
+            <tbody className="divide-y divide-neutral-100">
+              {usuariosFiltrados.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={5}
+                    className="px-4 py-6 text-center text-neutral-500"
+                  >
+                    Nenhum usuário encontrado.
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+              ) : (
+                usuariosFiltrados.map((u) => (
+                  <tr key={u.id} className="hover:bg-neutral-50/70">
+                    <td className="px-4 py-3 font-medium text-neutral-900">
+                      {u.name}
+                    </td>
+                    <td className="px-4 py-3 text-neutral-600">{u.email}</td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={`rounded-full px-2.5 py-1 text-xs font-medium ${CORES_PERFIL[u.role]}`}
+                      >
+                        {ROTULOS_PERFIL[u.role]}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-neutral-500">
+                      {new Date(u.created_at).toLocaleDateString("pt-BR")}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <button
+                        type="button"
+                        onClick={() => abrirEdicao(u)}
+                        className="rounded-lg border border-neutral-300 px-3 py-1 text-xs font-medium text-neutral-700 hover:bg-neutral-100"
+                      >
+                        Editar
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
+
+      {/* Modal de Edição */}
+      {editando && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl">
+            <div className="mb-4 flex items-center justify-between">
+              <h3 className="text-lg font-semibold text-neutral-900">
+                Editar Usuário
+              </h3>
+              <button
+                type="button"
+                onClick={fecharEdicao}
+                className="text-sm text-neutral-500 hover:text-neutral-800"
+              >
+                Fechar
+              </button>
+            </div>
+
+            <form
+              onSubmit={handleSalvarEdicao}
+              autoComplete="off"
+              className="space-y-4"
+            >
+              {erroEdicao && (
+                <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                  {erroEdicao}
+                </div>
+              )}
+
+              <div>
+                <label className="mb-1 block text-sm font-medium text-neutral-700">
+                  Nome completo <span className="text-red-600">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm outline-none focus:border-emerald-700"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-sm font-medium text-neutral-700">
+                  E-mail <span className="text-red-600">*</span>
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={editEmail}
+                  onChange={(e) => setEditEmail(e.target.value)}
+                  className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm outline-none focus:border-emerald-700"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-sm font-medium text-neutral-700">
+                  Perfil <span className="text-red-600">*</span>
+                </label>
+                <select
+                  required
+                  value={editRole}
+                  onChange={(e) => setEditRole(e.target.value as UserRole)}
+                  className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-700"
+                >
+                  <option value="ADMIN">Admin</option>
+                  <option value="FIELD_MANAGER">Gerente de Campo</option>
+                  <option value="OPERATOR">Operador de Campo</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-sm font-medium text-neutral-700">
+                  Nova senha (opcional)
+                </label>
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={8}
+                  value={editPassword}
+                  onChange={(e) => setEditPassword(e.target.value)}
+                  placeholder="Deixe em branco para manter a senha atual"
+                  className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm outline-none focus:border-emerald-700"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={fecharEdicao}
+                  disabled={salvandoEdicao}
+                  className="rounded-lg border border-neutral-300 px-4 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-100 disabled:opacity-50"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={salvandoEdicao}
+                  className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
+                >
+                  {salvandoEdicao ? "Salvando..." : "Salvar Alterações"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

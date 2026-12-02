@@ -72,6 +72,39 @@ export async function listUsers(): Promise<UserDatabaseRow[]> {
     .orderBy(asc(schema.userTable.name));
 }
 
+export async function getUserById(
+  id: string,
+): Promise<UserDatabaseRow | undefined> {
+  return (
+    await db
+      .select()
+      .from(schema.userTable)
+      .where(eq(schema.userTable.id, id))
+      .limit(1)
+  )[0];
+}
+
+export async function updateUser(
+  id: string,
+  data: {
+    name?: string;
+    email?: string;
+    role?: UserDatabaseRow["role"];
+    password_hash?: string;
+  },
+): Promise<UserDatabaseRow | undefined> {
+  return (
+    await db
+      .update(schema.userTable)
+      .set({
+        ...data,
+        updated_at: new Date(),
+      })
+      .where(eq(schema.userTable.id, id))
+      .returning()
+  )[0];
+}
+
 export async function closeServiceOrder(
   osId: string,
   dto: CloseServiceOrderDTO,
