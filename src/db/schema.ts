@@ -73,6 +73,7 @@ export const userTable = pgTable("users", {
   email: varchar({ length: 255 }).notNull().unique(),
   password_hash: varchar({ length: 255 }).notNull(),
   role: role().notNull(),
+  active: boolean().notNull().default(true),
   created_at: timestamp().notNull().defaultNow(),
   updated_at: timestamp().notNull().defaultNow(),
 });

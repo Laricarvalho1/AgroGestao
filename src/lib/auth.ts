@@ -1,5 +1,7 @@
 import jwt from "jsonwebtoken";
 import { cookies } from "next/headers";
+import { NextResponse } from "next/server";
+import { getUserById } from "@/db/queries";
 import { UserRole } from "@/modules/users/user.entity";
 
 export interface AuthPayload {
@@ -15,7 +17,9 @@ export function getJwtSecret(): string {
   return secret;
 }
 
-function isAuthPayload(value: string | jwt.JwtPayload): value is jwt.JwtPayload & AuthPayload {
+function isAuthPayload(
+  value: string | jwt.JwtPayload,
+): value is jwt.JwtPayload & AuthPayload {
   if (typeof value !== "object" || value === null) return false;
   return (
     typeof value.id === "string" &&
@@ -36,11 +40,15 @@ export async function getAuth(): Promise<AuthPayload | null> {
   try {
     const decoded = jwt.verify(token, secret);
     if (!isAuthPayload(decoded)) return null;
+
+    const dbUser = await getUserById(decoded.id);
+    if (!dbUser || !dbUser.active) return null;
+
     return {
-      id: decoded.id,
-      name: decoded.name,
-      email: decoded.email,
-      role: decoded.role,
+      id: dbUser.id,
+      name: dbUser.name,
+      email: dbUser.email,
+      role: dbUser.role,
     };
   } catch {
     return null;
@@ -57,4 +65,28 @@ export function hasRole(
   ...allowedRoles: [UserRole, ...UserRole[]]
 ): boolean {
   return allowedRoles.includes(role);
+}
+
+export async function requireRole(
+  ...allowedRoles: [UserRole, ...UserRole[]]
+): Promise<
+  | { ok: true; auth: AuthPayload }
+  | { ok: false; response: NextResponse }
+> {
+  const auth = await getAuth();
+  if (!auth) {
+    return {
+      ok: false,
+      response: NextResponse.json({ error: "Não autorizado" }, { status: 401 }),
+    };
+  }
+
+  if (!allowedRoles.includes(auth.role)) {
+    return {
+      ok: false,
+      response: NextResponse.json({ error: "Acesso negado" }, { status: 403 }),
+    };
+  }
+
+  return { ok: true, auth };
 }

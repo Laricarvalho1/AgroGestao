@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireRole } from "@/lib/auth";
 import { dreQuerySchema } from "@/modules/financial/dre.dto";
 import { generateOperationalDRE } from "@/modules/financial/dre.service";
 
 // GET /api/financial/dre?property_id=...&harvest_id=...&start_date=...&end_date=...
 export async function GET(request: NextRequest) {
+  const access = await requireRole("ADMIN");
+  if (!access.ok) return access.response;
+
   try {
     const { searchParams } = new URL(request.url);
 
@@ -21,7 +25,7 @@ export async function GET(request: NextRequest) {
           error: "Parâmetros de filtro inválidos",
           details: parsed.error.flatten().fieldErrors,
         },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -31,7 +35,7 @@ export async function GET(request: NextRequest) {
     console.error("Erro ao gerar DRE Operacional:", error);
     return NextResponse.json(
       { error: "Erro interno ao consolidar o DRE Operacional." },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

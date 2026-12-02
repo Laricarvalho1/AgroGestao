@@ -3,6 +3,7 @@
 import type { IconType } from "react-icons";
 import {
   MdAgriculture,
+  MdAttachMoney,
   MdBarChart,
   MdBuild,
   MdDashboard,
@@ -11,7 +12,8 @@ import {
   MdHome,
   MdInventory,
   MdMap,
-  MdAttachMoney,
+  MdPeople,
+  MdPerson,
   MdShoppingCart,
 } from "react-icons/md";
 
@@ -24,7 +26,6 @@ export type ItemMenu = {
 };
 
 export const MENUS: Record<Perfil, ItemMenu[]> = {
-  // Os 9 itens do Administrador (card QA-01)
   administrador: [
     { rotulo: "Início", href: "/inicio", icone: MdHome },
     { rotulo: "Dashboard", href: "/dashboard", icone: MdDashboard },
@@ -37,20 +38,24 @@ export const MENUS: Record<Perfil, ItemMenu[]> = {
     { rotulo: "Contratos/Vendas", href: "/contratos", icone: MdHandshake },
     { rotulo: "Financeiro", href: "/financeiro", icone: MdAttachMoney },
     { rotulo: "DRE Operacional", href: "/dre", icone: MdBarChart },
+    { rotulo: "Usuários", href: "/usuarios", icone: MdPeople },
+    { rotulo: "Minha Conta", href: "/perfil", icone: MdPerson },
   ],
-  
+
   gerente: [
     { rotulo: "Início", href: "/inicio", icone: MdHome },
     { rotulo: "Estoque", href: "/estoque", icone: MdInventory },
     { rotulo: "Safras", href: "/safras", icone: MdGrass },
     { rotulo: "Frota", href: "/frota", icone: MdAgriculture },
+    { rotulo: "Minha Conta", href: "/perfil", icone: MdPerson },
   ],
-  // Os 4 itens do Operador (card QA-03)
+
   operador: [
     { rotulo: "Início", href: "/inicio", icone: MdHome },
     { rotulo: "Insumos", href: "/manejo", icone: MdInventory },
     { rotulo: "Ordens de Serviço", href: "/ordens-servico", icone: MdBuild },
     { rotulo: "Colheita", href: "/colheita", icone: MdAgriculture },
+    { rotulo: "Minha Conta", href: "/perfil", icone: MdPerson },
   ],
 };
 
