@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import SemAcesso from "@/components/ui/SemAcesso";
 import type { UserRole } from "@/modules/users/user.entity";
 
 interface UsuarioItem {
@@ -26,6 +27,7 @@ const CORES_PERFIL: Record<UserRole, string> = {
 export default function UsuariosPage() {
   const [usuarios, setUsuarios] = useState<UsuarioItem[]>([]);
   const [carregando, setCarregando] = useState(true);
+  const [acessoNegado, setAcessoNegado] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [sucesso, setSucesso] = useState<string | null>(null);
@@ -39,11 +41,19 @@ export default function UsuariosPage() {
     try {
       setCarregando(true);
       setErro(null);
+
       const res = await fetch("/api/users");
+
+      if (res.status === 401 || res.status === 403) {
+        setAcessoNegado(true);
+        return;
+      }
+
       const data = await res.json();
       if (!res.ok) {
         throw new Error(data.error || "Erro ao carregar usuários.");
       }
+
       setUsuarios(data);
     } catch (err) {
       setErro(err instanceof Error ? err.message : "Erro ao carregar usuários.");
@@ -69,6 +79,11 @@ export default function UsuariosPage() {
         body: JSON.stringify({ name, email, password, role }),
       });
 
+      if (res.status === 401 || res.status === 403) {
+        setAcessoNegado(true);
+        return;
+      }
+
       const data = await res.json();
       if (!res.ok) {
         throw new Error(data.error || "Erro ao cadastrar usuário.");
@@ -89,6 +104,18 @@ export default function UsuariosPage() {
     }
   }
 
+  if (carregando) {
+    return (
+      <div className="mx-auto max-w-5xl py-12 text-center text-sm text-neutral-500">
+        Verificando permissões e carregando usuários...
+      </div>
+    );
+  }
+
+  if (acessoNegado) {
+  return <SemAcesso tela="a gestão de usuários" />;
+}
+
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <div>
@@ -100,6 +127,7 @@ export default function UsuariosPage() {
 
       <form
         onSubmit={handleSubmit}
+        autoComplete="off"
         className="space-y-4 rounded-xl border border-neutral-200 bg-white p-6 shadow-sm"
       >
         <h2 className="text-lg font-semibold text-neutral-800">Novo Usuário</h2>
@@ -123,6 +151,8 @@ export default function UsuariosPage() {
             </label>
             <input
               type="text"
+              name="new-user-name"
+              autoComplete="off"
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -137,6 +167,8 @@ export default function UsuariosPage() {
             </label>
             <input
               type="email"
+              name="new-user-email"
+              autoComplete="off"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -151,6 +183,8 @@ export default function UsuariosPage() {
             </label>
             <input
               type="password"
+              name="new-user-password"
+              autoComplete="new-password"
               required
               minLength={8}
               value={password}
@@ -165,6 +199,7 @@ export default function UsuariosPage() {
               Perfil <span className="text-red-600">*</span>
             </label>
             <select
+              name="new-user-role"
               required
               value={role}
               onChange={(e) => setRole(e.target.value as UserRole)}
@@ -199,13 +234,7 @@ export default function UsuariosPage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-neutral-100">
-            {carregando ? (
-              <tr>
-                <td colSpan={4} className="px-4 py-6 text-center text-neutral-500">
-                  Carregando usuários...
-                </td>
-              </tr>
-            ) : usuarios.length === 0 ? (
+            {usuarios.length === 0 ? (
               <tr>
                 <td colSpan={4} className="px-4 py-6 text-center text-neutral-500">
                   Nenhum usuário cadastrado.
