@@ -101,6 +101,12 @@ export default function Talhoes() {
                 </p>
               </div>
             </div>
+            <Link
+              href={`/talhoes/${t.id}/editar`}
+              className="mt-4 inline-block rounded-xl border border-primary px-4 py-2 text-primary transition hover:bg-green-50"
+            >
+              Editar
+            </Link>
           </div>
         ))}
       </div>
