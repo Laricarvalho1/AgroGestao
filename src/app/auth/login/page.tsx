@@ -24,8 +24,8 @@ export default function Login() {
         user.role === "ADMIN"
           ? "/dashboard"
           : user.role === "FIELD_MANAGER"
-            ? "/safras"
-            : "/manejo";
+            ? "/inicio"
+            : "/inicio";
       router.replace(destino);
     } catch (error) {
       setErro(
