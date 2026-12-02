@@ -79,7 +79,7 @@ export default function ColheitaPage() {
     "w-full min-w-0 rounded-lg border border-[#c0c8bc] bg-[#f8f7f6] px-3 py-3 text-base font-normal text-[#222722] outline-none focus:border-primary focus:ring-2 focus:ring-green-100 md:text-sm";
 
   const [harvests, setHarvests] = useState<HarvestOption[]>([]);
-  const [loadingHarvests, setLoadingHarvests] = useState(null);
+  const [loadingHarvests, setLoadingHarvests] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);

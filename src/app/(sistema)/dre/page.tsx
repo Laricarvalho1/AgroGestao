@@ -54,7 +54,7 @@ interface DREReport {
   plots_distribution?: {
     id: string;
     name: string;
-    area_hectares: numbers;
+    area_hectares: number;
   }[];
   income_entries: {
     id: string;
